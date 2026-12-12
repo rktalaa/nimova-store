@@ -40,6 +40,6 @@ Without `RESEND_API_KEY`, emails are written to the Vercel function log instead 
 
 - Real prices and delivery settings per country, and stock per warehouse.
 - Full blog text and images moved to Vercel Blob, 301s checked for every old Shopify URL.
-- Stripe live keys, Apple Pay domain on nimovababy.com and www, Resend with the nimovababy.com sending domain.
+- Stripe live keys (they stay blocked until `ALLOW_LIVE_PAYMENTS=true` is set in Vercel), Apple Pay domain on nimovababy.com and www, Resend with the nimovababy.com sending domain.
 - Swap `drizzle-kit push --force` in the build for checked migrations, so a schema change can't drop live data.
 - Domain moved from Shopify to Vercel, only on Raman's yes.
