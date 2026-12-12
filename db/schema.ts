@@ -130,13 +130,17 @@ export const orders = pgTable("orders", {
   codFee: integer("cod_fee").notNull().default(0),
   total: integer("total").notNull(),
   paymentMethod: text("payment_method").notNull(), // stripe | cod
-  paymentStatus: text("payment_status").notNull(), // pending | paid | failed | cod_due | refunded
+  paymentStatus: text("payment_status").notNull(), // pending | paid | failed | cod_due | cancelled | refunded
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   status: text("status").$type<OrderStatus>().notNull(),
   warehouseCode: text("warehouse_code"),
   tatMinDays: integer("tat_min_days"),
   tatMaxDays: integer("tat_max_days"),
   shippingAddress: jsonb("shipping_address").$type<Address>().notNull(),
+  carrier: text("carrier"), // set when the order ships
+  trackingNumber: text("tracking_number"),
+  trackingUrl: text("tracking_url"),
+  codCollectedAt: timestamp("cod_collected_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

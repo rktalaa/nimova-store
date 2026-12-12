@@ -34,6 +34,10 @@ export default async function OrderPage({ params, searchParams }: {
           <h1>Thank you, {a.firstName}</h1>
           <p>{paid ? `Your order is confirmed and arrives ${eta}. We've emailed ${order.email}.` : "We're confirming your payment. This page updates when you refresh it."}</p>
           <OrderStages status={order.status} />
+          {order.carrier && (order.status === "shipped" || order.status === "delivered") && (
+            <p>Sent with {order.carrier}{order.trackingNumber ? `, tracking number ${order.trackingNumber}` : ""}.{" "}
+              {order.trackingUrl && <a href={order.trackingUrl} target="_blank" rel="noreferrer">Track your parcel</a>}</p>
+          )}
           <Link className="btn alt" href="/account">See it in My account</Link>
         </>)}
       </div>

@@ -58,3 +58,28 @@ export function loginCodeEmail(to: string, code: string): Mail {
     text: `Your Nimova sign-in code is ${code}. It works for 10 minutes.`,
   };
 }
+
+export type UpdateKind = "shipped" | "delivered" | "cancelled" | "returned";
+
+/** Emails the buyer when their order moves to a stage they should hear about. */
+export function orderUpdateEmail(kind: UpdateKind, o: {
+  number: string; firstName: string; email: string; link: string;
+  carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null; paidByCard: boolean;
+}): Mail {
+  const track = o.carrier
+    ? `<p>Carrier: ${esc(o.carrier)}${o.trackingNumber ? `, tracking number ${esc(o.trackingNumber)}` : ""}.</p>${o.trackingUrl ? `<p><a href="${esc(o.trackingUrl)}">Track your parcel</a></p>` : ""}`
+    : "";
+  const copy: Record<UpdateKind, { title: string; body: string; text: string }> = {
+    shipped: { title: `Order ${o.number} is on its way`, body: `<p>Hi ${esc(o.firstName)}, your order has left our warehouse.</p>${track}`,
+      text: `Your order ${o.number} is on its way.${o.carrier ? ` Carrier: ${o.carrier}${o.trackingNumber ? `, tracking ${o.trackingNumber}` : ""}.` : ""}${o.trackingUrl ? ` Track it: ${o.trackingUrl}` : ""}` },
+    delivered: { title: `Order ${o.number} was delivered`, body: `<p>Hi ${esc(o.firstName)}, your order was delivered. We hope your little one enjoys it.</p>`,
+      text: `Your order ${o.number} was delivered.` },
+    cancelled: { title: `Order ${o.number} was cancelled`, body: `<p>Hi ${esc(o.firstName)}, your order was cancelled.${o.paidByCard ? " Your card payment will be refunded to the same card." : ""} Reply to this email if you have any questions.</p>`,
+      text: `Your order ${o.number} was cancelled.${o.paidByCard ? " Your card payment will be refunded to the same card." : ""}` },
+    returned: { title: `We received your return for ${o.number}`, body: `<p>Hi ${esc(o.firstName)}, we've received your return.${o.paidByCard ? " Your refund goes back to the card you paid with." : ""}</p>`,
+      text: `We received your return for ${o.number}.` },
+  };
+  const c = copy[kind];
+  const html = frame(c.title, `${c.body}<p><a href="${esc(o.link)}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">View your order</a></p>`);
+  return { to: o.email, subject: c.title, html, text: `${c.text}\n${o.link}` };
+}

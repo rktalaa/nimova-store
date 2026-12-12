@@ -112,7 +112,7 @@ export async function ordersForEmail(email: string) {
 export const paymentLabel = (o: { paymentMethod: string; paymentStatus: string }) =>
   o.paymentMethod === "cod" ? "Cash on delivery" : o.paymentStatus === "paid" ? "Paid" : "Awaiting payment";
 
-async function sendConfirmation(orderId: number) {
+export async function sendConfirmation(orderId: number) {
   const o = await getOrder(orderId);
   if (!o) return;
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";

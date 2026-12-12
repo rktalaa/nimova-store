@@ -105,3 +105,27 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
 .chips a{border:1px solid var(--line);border-radius:999px;padding:8px 16px;text-decoration:none}.chips a.on{background:var(--ink);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.adm{min-height:100vh;background:#f7f7f5}
+.adm-top{background:var(--head);color:#fff}.adm-top .wrap{display:flex;gap:20px;align-items:center;min-height:56px}
+.adm-top a{color:#fff;text-decoration:none}.adm-top .logo{font-size:22px}.adm-top .sp{flex:1}
+.adm-top .badge{background:var(--apple);color:#111;border-radius:99px;padding:2px 10px;font-size:12px}
+.adm h1{font-size:30px;margin:24px 0 12px}
+.adm .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.adm table{width:100%;border-collapse:collapse;font-size:14px}
+.adm th{text-align:left;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:8px}
+.adm td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}
+.adm .num{text-align:right;white-space:nowrap}
+.st{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;background:var(--line)}
+.st.placed{background:#fde7c7}.st.confirmed{background:#dbe8fb}.st.packed{background:#e6dcfb}.st.shipped{background:#d6f0f0}
+.st.delivered{background:#d8efd5}.st.cancelled,.st.returned{background:#f3d6d3}
+.adm-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.adm-grid{grid-template-columns:1fr}}
+.acts{display:grid;gap:10px}.acts form{display:grid;gap:8px}
+.btn.sm{min-height:38px;padding:8px 18px;font-size:14px}.btn.red{background:#b42318}
+.tl{list-style:none;padding:0;margin:0;font-size:14px}.tl li{padding:6px 0;border-bottom:1px solid var(--line)}
+.docs{max-width:800px;margin:0 auto;padding:24px;background:#fff;color:#111}
+.docs table{width:100%;border-collapse:collapse;font-size:14px}.docs td,.docs th{padding:6px 4px;border-bottom:1px solid #ddd;text-align:left}
+.label{border:2px solid #111;border-radius:6px;padding:16px;margin-top:24px;display:grid;gap:10px;max-width:560px}
+.label .to{font-size:20px;line-height:1.35}.label .cod{font-size:22px;font-weight:700;border:2px solid #111;padding:6px 10px;display:inline-block}
+.noprint{margin:16px auto;max-width:800px;display:flex;gap:10px;padding:0 24px}
+@media print{.noprint{display:none}.adm{background:#fff}.docs{padding:0}.pb{break-after:page}}

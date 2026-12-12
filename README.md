@@ -2,7 +2,9 @@
 
 Nimova's own storefront, replacing Shopify at nimovababy.com. Next.js on Vercel, Postgres on Neon, payments by Stripe.
 
-This is phase 1: the shop itself. The admin (catalog upload, banners and page blocks, countries and delivery times, warehouse codes, orders and shipping documents) comes in phase 2 as a Store section inside Atlas, writing to the same database.
+The admin lives at /admin. It has orders today: an order list by stage, an order page that moves orders through confirmed, packed, shipped and delivered (or cancelled and returned), emails the customer at each step that matters, records cash collected for cash on delivery, and prints an invoice, a packing slip and a shipping label with a barcode. Catalog upload, banners and page blocks, countries, delivery times and warehouse codes come next, and can move into Atlas later since they write to the same database.
+
+To open the admin, set ADMIN_PASSWORD in Vercel (12 characters or more) and redeploy. Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
 
 ## What's here
 

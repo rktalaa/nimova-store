@@ -4,6 +4,7 @@ import { Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
 import { CartLink, CountryPicker, NewsletterForm } from "@/components/header-bits";
+import { Chrome } from "@/components/chrome";
 import { currentCountry, listCountries } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe";
 
@@ -24,6 +25,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${head.variable} ${body.variable}`}>
       <body>
         <CartProvider>
+          <Chrome
+            top={<>
           {testMode && <div className="note">Test store. Payments run in Stripe test mode, so no real money moves.</div>}
           <header className="site-header">
             <div className="wrap">
@@ -44,7 +47,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </div>
           </header>
-          <main>{children}</main>
+            </>}
+            bottom={
           <footer className="site-footer">
             <div className="wrap">
               <div className="news"><h2 style={{ margin: 0 }}>Stay in touch</h2><NewsletterForm /></div>
@@ -54,6 +58,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </div>
           </footer>
+            }
+          >{children}</Chrome>
         </CartProvider>
       </body>
     </html>
