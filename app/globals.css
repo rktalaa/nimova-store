@@ -106,7 +106,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .chips a{border:1px solid var(--line);border-radius:999px;padding:8px 16px;text-decoration:none}.chips a.on{background:var(--ink);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .adm{min-height:100vh;background:#f7f7f5}
-.adm-top{background:var(--head);color:#fff}.adm-top .wrap{display:flex;gap:20px;align-items:center;min-height:56px}
+.adm-top{background:var(--head);color:#fff}.adm-top .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:56px}
 .adm-top a{color:#fff;text-decoration:none}.adm-top .logo{font-size:22px}.adm-top .sp{flex:1}
 .adm-top .badge{background:var(--apple);color:#111;border-radius:99px;padding:2px 10px;font-size:12px}
 .adm h1{font-size:30px;margin:24px 0 12px}

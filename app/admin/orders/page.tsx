@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const TABS: (OrderStatus | "")[] = ["", "placed", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned", "pending_payment"];
 
-export default async function Orders({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default async function Orders({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; denied?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const [orders, counts] = await Promise.all([listOrders(sp), statusCounts()]);
@@ -19,6 +19,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   return (
     <div className="wrap">
       <h1>Orders</h1>
+      {sp.denied === "1" && <p className="off">Your role can't open that page. Ask the owner if you need it.</p>}
       <div className="chips">
         {TABS.map((s) => (
           <Link key={s || "all"} href={href(s)} className={(sp.status ?? "") === s ? "on" : ""}>

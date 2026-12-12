@@ -167,3 +167,18 @@ export const newsletter = pgTable("newsletter", {
   email: text("email").primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** People who can sign in to /admin. Owners manage the team; managers do everything else; ops handle orders only. */
+export const adminUsers = pgTable("admin_users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  role: text("role").notNull().default("ops"), // owner | manager | ops
+  passwordHash: text("password_hash"), // scrypt; empty until they open their setup link
+  setupTokenHash: text("setup_token_hash"),
+  setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
+  sessionVersion: integer("session_version").notNull().default(1), // raised to sign them out everywhere
+  disabled: boolean("disabled").notNull().default(false),
+  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

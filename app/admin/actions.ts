@@ -3,18 +3,20 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { OrderStatus } from "@/db/schema";
-import { ADMIN_COOKIE, adminCookieOptions, adminCookieValue, checkPassword, requireAdmin } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, adminCookieOptions, requireAdmin, signIn } from "@/lib/admin-auth";
 import { AdminError, addNote, markCashCollected, moveOrder } from "@/lib/admin-orders";
 import { sendConfirmation } from "@/lib/orders";
 import { orderByNumber } from "@/lib/admin-orders";
 
 export async function login(_: string | null, form: FormData) {
-  const pw = String(form.get("password") ?? "");
-  if (!checkPassword(pw)) {
+  const email = String(form.get("email") ?? "").trim().slice(0, 200);
+  const pw = String(form.get("password") ?? "").slice(0, 200);
+  const value = pw ? await signIn(email, pw) : null;
+  if (!value) {
     await new Promise((r) => setTimeout(r, 800)); // slows down guessing
-    return "That password isn't right.";
+    return "That email and password don't match.";
   }
-  (await cookies()).set(ADMIN_COOKIE, adminCookieValue(), adminCookieOptions);
+  (await cookies()).set(ADMIN_COOKIE, value, adminCookieOptions);
   redirect("/admin/orders");
 }
 
@@ -27,16 +29,16 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 3
 
 /** Every order action: checks the admin, does it, and returns an error message or null. */
 export async function orderAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin();
+  const me = await requireAdmin("orders");
   const number = str(form, "number");
   const action = str(form, "action");
   try {
     if (action === "move") {
       await moveOrder(number, str(form, "to") as OrderStatus, {
         carrier: str(form, "carrier"), trackingNumber: str(form, "trackingNumber"), trackingUrl: str(form, "trackingUrl"), note: str(form, "note"),
-      });
-    } else if (action === "cash") await markCashCollected(number);
-    else if (action === "note") await addNote(number, str(form, "note"));
+      }, me.name);
+    } else if (action === "cash") await markCashCollected(number, me.name);
+    else if (action === "note") await addNote(number, str(form, "note"), me.name);
     else if (action === "resend") {
       const o = await orderByNumber(number);
       if (o) await sendConfirmation(o.id);

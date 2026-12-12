@@ -4,7 +4,9 @@ Nimova's own storefront, replacing Shopify at nimovababy.com. Next.js on Vercel,
 
 The admin lives at /admin. It has orders today: an order list by stage, an order page that moves orders through confirmed, packed, shipped and delivered (or cancelled and returned), emails the customer at each step that matters, records cash collected for cash on delivery, and prints an invoice, a packing slip and a shipping label with a barcode. Catalog upload, banners and page blocks, countries, delivery times and warehouse codes come next, and can move into Atlas later since they write to the same database.
 
-To open the admin, set ADMIN_PASSWORD in Vercel (12 characters or more) and redeploy. Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
+To open the admin, set ADMIN_PASSWORD in Vercel (12 characters or more) and redeploy. Sign in at /admin with no email and that password, then add teammates under Team. Each gets a one-time setup link (72 hours) and their own password. Roles: Owner (everything), Manager (orders, products, home page, countries), Operations (orders only).
+
+For image uploads, connect a Blob store in the Vercel project's Storage tab. Products can be added one by one, or in bulk from a Shopify product export or the store's own CSV template (Products > Import). To run the admin on its own address, add that domain to the Vercel project and set ADMIN_HOST to it. Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
 
 ## What's here
 

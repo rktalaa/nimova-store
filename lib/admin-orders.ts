@@ -28,6 +28,9 @@ export const ACTION_LABEL: Record<OrderStatus, string> = {
 
 const EMAILED: OrderStatus[] = ["shipped", "delivered", "cancelled", "returned"];
 
+/** Adds who did it to a timeline line. */
+const withBy = (note: string | null, by?: string) => (by ? [note, `by ${by}`].filter(Boolean).join(" · ") : note);
+
 export async function listOrders(opts: { status?: string; q?: string }) {
   const where: SQL[] = [];
   if (opts.status && opts.status in STATUS_LABEL) where.push(eq(t.orders.status, opts.status as OrderStatus));
@@ -49,7 +52,7 @@ export async function orderByNumber(number: string) {
 export class AdminError extends Error {}
 
 /** Moves an order to its next stage, records it on the timeline and emails the buyer where it matters. */
-export async function moveOrder(number: string, to: OrderStatus, extra: { carrier?: string; trackingNumber?: string; trackingUrl?: string; note?: string }) {
+export async function moveOrder(number: string, to: OrderStatus, extra: { carrier?: string; trackingNumber?: string; trackingUrl?: string; note?: string }, by?: string) {
   const o = await orderByNumber(number);
   if (!o) throw new AdminError("Order not found.");
   if (!NEXT[o.status].includes(to)) throw new AdminError(`An order that is ${STATUS_LABEL[o.status].toLowerCase()} can't be marked ${STATUS_LABEL[to].toLowerCase()}.`);
@@ -74,20 +77,21 @@ export async function moveOrder(number: string, to: OrderStatus, extra: { carrie
     }));
     note = [note, r.sent ? "Customer emailed" : "Customer email not sent (no email key yet)"].filter(Boolean).join(" · ");
   }
+  note = withBy(note, by);
   await db().insert(t.orderEvents).values({ orderId: o.id, status: to, note });
 }
 
-export async function markCashCollected(number: string) {
+export async function markCashCollected(number: string, by?: string) {
   const o = await orderByNumber(number);
   if (!o) throw new AdminError("Order not found.");
   if (o.paymentMethod !== "cod" || o.paymentStatus !== "cod_due") throw new AdminError("This order has no cash to collect.");
   await db().update(t.orders).set({ paymentStatus: "paid", codCollectedAt: new Date() }).where(eq(t.orders.id, o.id));
-  await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: "Cash collected" });
+  await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: withBy("Cash collected", by) });
 }
 
-export async function addNote(number: string, note: string) {
+export async function addNote(number: string, note: string, by?: string) {
   const o = await orderByNumber(number);
   const text = note.trim().slice(0, 500);
   if (!o || !text) return;
-  await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: `Note: ${text}` });
+  await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: withBy(`Note: ${text}`, by) });
 }
