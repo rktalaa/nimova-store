@@ -27,7 +27,7 @@ Prices are always worked out again on the server from the database, so a changed
 
 1. **Vercel:** Add New > Project, import `rktalaa/nimova-store`. Framework: Next.js. Don't add a domain yet; it runs on its `*.vercel.app` address.
 2. **Neon:** in the Vercel project, Storage > Neon > create a database. That adds `DATABASE_URL`.
-3. **Stripe (test mode):** Developers > API keys. In Vercel > Settings > Environment Variables, add `STRIPE_SECRET_KEY` (sk_test_…) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (pk_test_…).
+3. **Stripe (test mode):** switch to the sandbox first (account menu > Switch to sandbox), then Developers > API keys. In Vercel > Settings > Environment Variables, add `STRIPE_SECRET_KEY` (sk_test_…) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (pk_test_…).
 4. **Webhook:** Stripe > Developers > Webhooks > Add endpoint `https://<your-test-address>/api/stripe/webhook`, events `payment_intent.succeeded` and `payment_intent.payment_failed`. Add its signing secret as `STRIPE_WEBHOOK_SECRET`.
 5. Add `SESSION_SECRET` (any long random text), `SHOW_LOGIN_CODE=true` and `NEXT_PUBLIC_SITE_URL=https://<your-test-address>`. Redeploy.
 6. **Tables and content:** each Vercel build runs `vercel-build`, which updates the tables (`drizzle-kit push --force`) and loads the starting content into an empty database. To do it by hand instead: `npm install`, `npx vercel env pull .env.local`, `npm run db:push`, `npm run db:seed`.
