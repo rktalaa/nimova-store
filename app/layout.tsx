@@ -5,6 +5,7 @@ import "./globals.css";
 import { CartProvider } from "@/components/cart";
 import { CartLink, CountryPicker, NewsletterForm } from "@/components/header-bits";
 import { currentCountry, listCountries } from "@/lib/store";
+import { publishableKey } from "@/lib/stripe";
 
 const head = Barlow({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-head" });
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [countries, country] = await Promise.all([listCountries(), currentCountry()]);
-  const testMode = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_test") ?? true;
+  const testMode = (publishableKey() || "pk_test").startsWith("pk_test");
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`}>
       <body>

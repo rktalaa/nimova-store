@@ -10,4 +10,6 @@ export function stripe() {
   return client;
 }
 
-export const stripeReady = () => !!process.env.STRIPE_SECRET_KEY && !!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+// The publishable key is only read on the server, so either name works.
+export const publishableKey = () => process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY || "";
+export const stripeReady = () => !!process.env.STRIPE_SECRET_KEY && !!publishableKey();
