@@ -30,7 +30,7 @@ Prices are always worked out again on the server from the database, so a changed
 3. **Stripe (test mode):** Developers > API keys. In Vercel > Settings > Environment Variables, add `STRIPE_SECRET_KEY` (sk_test_…) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (pk_test_…).
 4. **Webhook:** Stripe > Developers > Webhooks > Add endpoint `https://<your-test-address>/api/stripe/webhook`, events `payment_intent.succeeded` and `payment_intent.payment_failed`. Add its signing secret as `STRIPE_WEBHOOK_SECRET`.
 5. Add `SESSION_SECRET` (any long random text), `SHOW_LOGIN_CODE=true` and `NEXT_PUBLIC_SITE_URL=https://<your-test-address>`. Redeploy.
-6. **Tables and content:** on a computer with the repo, `npm install`, `npx vercel env pull .env.local`, then `npm run db:push` and `npm run db:seed`.
+6. **Tables and content:** each Vercel build runs `vercel-build`, which updates the tables (`drizzle-kit push --force`) and loads the starting content into an empty database. To do it by hand instead: `npm install`, `npx vercel env pull .env.local`, `npm run db:push`, `npm run db:seed`.
 
 Test card: 4242 4242 4242 4242, any future date, any CVC. Apple Pay shows in Safari on an Apple device once the test address is added in Stripe under Settings > Payment method domains.
 
@@ -41,4 +41,5 @@ Without `RESEND_API_KEY`, emails are written to the Vercel function log instead 
 - Real prices and delivery settings per country, and stock per warehouse.
 - Full blog text and images moved to Vercel Blob, 301s checked for every old Shopify URL.
 - Stripe live keys, Apple Pay domain on nimovababy.com and www, Resend with the nimovababy.com sending domain.
+- Swap `drizzle-kit push --force` in the build for checked migrations, so a schema change can't drop live data.
 - Domain moved from Shopify to Vercel, only on Raman's yes.

@@ -1,4 +1,5 @@
 // Loads the starting content. Run once after `npm run db:push`:  npm run db:seed
+// With --if-empty it does nothing when products already exist (used by the Vercel build).
 // Safe to run again: it updates rows that already exist and never touches orders or customers.
 import { sql } from "drizzle-orm";
 import { db, t } from "./index";
@@ -7,6 +8,12 @@ import { COUNTRIES, FULL_POSTS, HOME_BLOCKS, PAGES, POSTS, PRODUCTS } from "./se
 async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
+
+  // On each Vercel build: only load the starting content into an empty database, so later edits are kept.
+  if (process.argv.includes("--if-empty")) {
+    const [{ n }] = await d.select({ n: sql<number>`count(*)::int` }).from(t.products);
+    if (n > 0) { console.log(`Seed skipped: ${n} products already in the database.`); return; }
+  }
 
   for (const c of COUNTRIES) {
     await d.insert(t.countries).values(c).onConflictDoUpdate({ target: t.countries.code, set: c });
