@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { desc, eq } from "drizzle-orm";
+import { db, t } from "@/db";
+import { listProducts, type Country } from "@/lib/store";
+import { ProductCard } from "./product-card";
+import { PostDate } from "./post-date";
+
+type Block = { id: number; type: string; data: Record<string, unknown> };
+const s = (v: unknown) => (typeof v === "string" ? v : "");
+const SOON_COLOURS = ["#e8f0c4", "#f5e3d7", "#dcefdc", "#fbe7c9", "#e4ecf3", "#efe3f0"];
+
+/** Draws the blocks that make up the home page. Each type matches a form in the Atlas Store section. */
+export async function Blocks({ blocks, country }: { blocks: Block[]; country: Country }) {
+  return <>{blocks.map((b) => <BlockView key={b.id} b={b} country={country} />)}</>;
+}
+
+async function BlockView({ b, country }: { b: Block; country: Country }) {
+  const d = b.data;
+  switch (b.type) {
+    case "hero":
+      return (
+        <div className="hero">
+          <img src={s(d.image)} alt="" />
+          <div className="txt"><div className="wrap">
+            <h1>{s(d.title)}</h1><p>{s(d.text)}</p>
+            {s(d.ctaHref) && <Link className="btn mint" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
+          </div></div>
+        </div>
+      );
+    case "products": {
+      const list = await listProducts(country, Array.isArray(d.handles) ? (d.handles as string[]) : undefined);
+      return (
+        <section className="band"><div className="wrap">
+          <div className="row"><h2>{s(d.title)}</h2><Link href="/collections/all">View all</Link></div>
+          <div className="rail">{list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} />)}</div>
+        </div></section>
+      );
+    }
+    case "banner":
+      return (
+        <div className={`split ${s(d.tone)} ${d.flip ? "flip" : ""}`}>
+          <img src={s(d.image)} alt="" loading="lazy" />
+          <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p>
+            {s(d.ctaHref) && <Link className="btn" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}</div>
+        </div>
+      );
+    case "values":
+      return (
+        <section className="band"><div className="wrap values">
+          {(d.items as [string, string][] ?? []).map(([h, x]) => <div key={h}><h3>{h}</h3><p style={{ color: "var(--mute)", margin: 0 }}>{x}</p></div>)}
+        </div></section>
+      );
+    case "journal": {
+      const blog = s(d.blog) || "news";
+      const posts = await db().select().from(t.posts).where(eq(t.posts.blog, blog)).orderBy(desc(t.posts.publishedAt)).limit(4);
+      if (!posts.length) return null;
+      const [first, ...rest] = posts;
+      return (
+        <section className="band" style={{ background: "var(--soft)" }}><div className="wrap">
+          <div className="row"><h2>{s(d.title)}</h2><Link href={`/blogs/${blog}`}>Explore full reading list</Link></div>
+          <div className="journal">
+            <Link className="feat" href={`/blogs/${blog}/${first.handle}`}>
+              {first.coverUrl && <img src={first.coverUrl} alt="" />}
+              <h3 style={{ marginTop: 14, fontSize: 26, fontWeight: 400 }}>{first.title}</h3>
+              <p className="date"><PostDate d={first.publishedAt} /></p><p>{first.summary}</p>
+            </Link>
+            <div className="side">{rest.map((p) => (
+              <Link key={p.id} href={`/blogs/${blog}/${p.handle}`}>
+                {p.coverUrl && <img src={p.coverUrl} alt="" />}
+                <div><h3 style={{ fontSize: 18, fontFamily: "var(--font-body)" }}>{p.title}</h3><span className="date"><PostDate d={p.publishedAt} /></span></div>
+              </Link>))}
+            </div>
+          </div>
+        </div></section>
+      );
+    }
+    case "soon":
+      return (
+        <section className="band"><div className="wrap">
+          <div className="row"><h2>{s(d.title)}</h2></div>
+          <div className="rail">{(d.items as string[] ?? []).map((x, i) => (
+            <div key={x} className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
+              <span>{x}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
+            </div>))}
+          </div>
+        </div></section>
+      );
+    default:
+      return null;
+  }
+}

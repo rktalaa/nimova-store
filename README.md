@@ -1,0 +1,44 @@
+# Nimova store
+
+Nimova's own storefront, replacing Shopify at nimovababy.com. Next.js on Vercel, Postgres on Neon, payments by Stripe.
+
+This is phase 1: the shop itself. The admin (catalog upload, banners and page blocks, countries and delivery times, warehouse codes, orders and shipping documents) comes in phase 2 as a Store section inside Atlas, writing to the same database.
+
+## What's here
+
+| Shoppers see | Where |
+|---|---|
+| Home page built from blocks (hero, product rail, banners, values, journal, coming soon) | `app/page.tsx`, `components/blocks.tsx`, table `cms_blocks` |
+| Shop with age filter, product pages | `/collections/all`, `/products/<handle>` (same URLs as Shopify) |
+| Blog list and posts | `/blogs/news`, `/blogs/news/<handle>` |
+| About Us, Contact | `/pages/about-us`, `/pages/contact` |
+| Country picker: prices, delivery window, delivery fee, free-delivery threshold, cash on delivery | table `countries`, `product_prices` |
+| Cart and checkout: card, Apple Pay, Google Pay (Stripe Payment Element), cash on delivery | `/cart`, `/checkout`, `app/api/checkout` |
+| Order confirmation page and email | `/orders/<id>?t=<token>`, `lib/email.ts` |
+| My account: sign in with an emailed 6-digit code, orders with their stages | `/account` |
+
+Prices are always worked out again on the server from the database, so a changed cart in the browser can't change what is charged. An order paid by card only counts as placed once Stripe's webhook says the payment went through.
+
+## Starting content
+
+`db/seed-data.ts` holds the 4 products, 16 posts, About Us and the home page blocks copied from Shopify on 12 Dec 2026. Only one post has its full text so far; the rest move over in the content import. **Prices outside AED, and every delivery setting, are samples** to replace.
+
+## Set up the test site
+
+1. **Vercel:** Add New > Project, import `rktalaa/nimova-store`. Framework: Next.js. Don't add a domain yet; it runs on its `*.vercel.app` address.
+2. **Neon:** in the Vercel project, Storage > Neon > create a database. That adds `DATABASE_URL`.
+3. **Stripe (test mode):** Developers > API keys. In Vercel > Settings > Environment Variables, add `STRIPE_SECRET_KEY` (sk_test_…) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (pk_test_…).
+4. **Webhook:** Stripe > Developers > Webhooks > Add endpoint `https://<your-test-address>/api/stripe/webhook`, events `payment_intent.succeeded` and `payment_intent.payment_failed`. Add its signing secret as `STRIPE_WEBHOOK_SECRET`.
+5. Add `SESSION_SECRET` (any long random text), `SHOW_LOGIN_CODE=true` and `NEXT_PUBLIC_SITE_URL=https://<your-test-address>`. Redeploy.
+6. **Tables and content:** on a computer with the repo, `npm install`, `npx vercel env pull .env.local`, then `npm run db:push` and `npm run db:seed`.
+
+Test card: 4242 4242 4242 4242, any future date, any CVC. Apple Pay shows in Safari on an Apple device once the test address is added in Stripe under Settings > Payment method domains.
+
+Without `RESEND_API_KEY`, emails are written to the Vercel function log instead of being sent.
+
+## Before going live (not done)
+
+- Real prices and delivery settings per country, and stock per warehouse.
+- Full blog text and images moved to Vercel Blob, 301s checked for every old Shopify URL.
+- Stripe live keys, Apple Pay domain on nimovababy.com and www, Resend with the nimovababy.com sending domain.
+- Domain moved from Shopify to Vercel, only on Raman's yes.

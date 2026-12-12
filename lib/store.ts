@@ -1,0 +1,66 @@
+import { cookies } from "next/headers";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { db, t } from "@/db";
+
+export const COUNTRY_COOKIE = "nimova_country";
+export const DEFAULT_COUNTRY = "AE";
+
+export type Country = typeof t.countries.$inferSelect;
+export type ProductView = typeof t.products.$inferSelect & {
+  images: { url: string; alt: string | null }[];
+  price: number | null; // minor units in the shopper's currency, null if not sold there
+};
+
+export async function listCountries() {
+  return db().select().from(t.countries).orderBy(asc(t.countries.sortOrder));
+}
+
+/** The shopper's country, from their cookie, falling back to the UAE. */
+export async function currentCountry(): Promise<Country> {
+  const all = await listCountries();
+  const code = (await cookies()).get(COUNTRY_COOKIE)?.value ?? DEFAULT_COUNTRY;
+  return all.find((c) => c.code === code) ?? all.find((c) => c.code === DEFAULT_COUNTRY) ?? all[0];
+}
+
+export async function listProducts(country: Country, handles?: string[]): Promise<ProductView[]> {
+  const where = handles?.length
+    ? and(eq(t.products.status, "active"), inArray(t.products.handle, handles))
+    : eq(t.products.status, "active");
+  const rows = await db().select().from(t.products).where(where).orderBy(asc(t.products.sortOrder));
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const [images, prices] = await Promise.all([
+    db().select().from(t.productImages).where(inArray(t.productImages.productId, ids)).orderBy(asc(t.productImages.position)),
+    db().select().from(t.productPrices).where(and(inArray(t.productPrices.productId, ids), eq(t.productPrices.currency, country.currency))),
+  ]);
+  const views = rows.map((p) => ({
+    ...p,
+    images: images.filter((i) => i.productId === p.id).map(({ url, alt }) => ({ url, alt })),
+    price: prices.find((x) => x.productId === p.id)?.amount ?? null,
+  }));
+  return handles?.length ? handles.map((h) => views.find((v) => v.handle === h)).filter((v): v is ProductView => !!v) : views;
+}
+
+export async function getProduct(country: Country, handle: string) {
+  return (await listProducts(country, [handle]))[0] ?? null;
+}
+
+/** Blocks for a page; a country's own block replaces the shared one at the same position. */
+export async function pageBlocks(page: string, country: string) {
+  const rows = await db().select().from(t.cmsBlocks)
+    .where(and(eq(t.cmsBlocks.page, page), eq(t.cmsBlocks.enabled, true), or(isNull(t.cmsBlocks.country), eq(t.cmsBlocks.country, country))))
+    .orderBy(asc(t.cmsBlocks.position));
+  const byPos = new Map<number, (typeof rows)[number]>();
+  for (const r of rows) {
+    const had = byPos.get(r.position);
+    if (!had || (r.country && !had.country)) byPos.set(r.position, r);
+  }
+  return [...byPos.values()].sort((a, b) => a.position - b.position);
+}
+
+/** Delivery fee for a subtotal, in minor units. */
+export function shippingFor(country: Country, subtotal: number) {
+  if (!subtotal) return 0;
+  if (country.freeShippingOver != null && subtotal >= country.freeShippingOver) return 0;
+  return country.shippingFee;
+}

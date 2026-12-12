@@ -1,0 +1,165 @@
+import {
+  pgTable, text, integer, boolean, timestamp, jsonb, serial, primaryKey, uniqueIndex, index,
+} from "drizzle-orm/pg-core";
+
+/** Where the store sells, and how delivery works there. Edited from Atlas later. */
+export const countries = pgTable("countries", {
+  code: text("code").primaryKey(), // ISO 3166-1 alpha-2, e.g. AE
+  name: text("name").notNull(),
+  currency: text("currency").notNull(), // ISO 4217, e.g. AED
+  enabled: boolean("enabled").notNull().default(false),
+  warehouseCode: text("warehouse_code"),
+  tatMinDays: integer("tat_min_days").notNull().default(1),
+  tatMaxDays: integer("tat_max_days").notNull().default(3),
+  shippingFee: integer("shipping_fee").notNull().default(0), // minor units
+  freeShippingOver: integer("free_shipping_over"), // minor units, null = never free
+  codEnabled: boolean("cod_enabled").notNull().default(false),
+  codFee: integer("cod_fee").notNull().default(0), // minor units
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const products = pgTable("products", {
+  id: serial("id").primaryKey(),
+  handle: text("handle").notNull().unique(), // keeps Shopify's URL: /products/<handle>
+  sku: text("sku").notNull().unique(),
+  title: text("title").notNull(),
+  productType: text("product_type"),
+  ageFrom: text("age_from"), // "4M+", "6M+"
+  lead: text("lead"),
+  points: jsonb("points").$type<string[]>().notNull().default([]),
+  body: text("body"),
+  weightGrams: integer("weight_grams"),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  status: text("status").notNull().default("active"), // active | draft | archived
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const productImages = pgTable("product_images", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  alt: text("alt"),
+  position: integer("position").notNull().default(0),
+});
+
+/** One price per product per currency (price lists). */
+export const productPrices = pgTable("product_prices", {
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  currency: text("currency").notNull(),
+  amount: integer("amount").notNull(), // minor units
+  compareAt: integer("compare_at"),
+}, (t) => [primaryKey({ columns: [t.productId, t.currency] })]);
+
+/** Stock per warehouse. */
+export const inventory = pgTable("inventory", {
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  warehouseCode: text("warehouse_code").notNull(),
+  onHand: integer("on_hand").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.productId, t.warehouseCode] })]);
+
+export const posts = pgTable("posts", {
+  id: serial("id").primaryKey(),
+  blog: text("blog").notNull().default("news"), // /blogs/<blog>/<handle>
+  handle: text("handle").notNull(),
+  title: text("title").notNull(),
+  author: text("author"),
+  summary: text("summary"),
+  bodyHtml: text("body_html"),
+  coverUrl: text("cover_url"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("posts_blog_handle").on(t.blog, t.handle)]);
+
+/** Simple content pages: /pages/<handle>. */
+export const pages = pgTable("pages", {
+  handle: text("handle").primaryKey(),
+  title: text("title").notNull(),
+  bodyHtml: text("body_html").notNull().default(""),
+});
+
+/**
+ * The home page and other layouts are an ordered list of blocks.
+ * country = null means every country; a row for a country overrides by position.
+ */
+export const cmsBlocks = pgTable("cms_blocks", {
+  id: serial("id").primaryKey(),
+  page: text("page").notNull().default("home"),
+  country: text("country"),
+  position: integer("position").notNull(),
+  type: text("type").notNull(), // hero | products | banner | values | journal | soon
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+}, (t) => [index("cms_blocks_page").on(t.page, t.position)]);
+
+export const customers = pgTable("customers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  phone: text("phone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const loginCodes = pgTable("login_codes", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export type OrderStatus =
+  | "pending_payment" | "placed" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled" | "returned";
+
+export type Address = {
+  firstName: string; lastName: string; line1: string; line2?: string; city: string; region?: string;
+  postcode?: string; country: string; phone: string;
+};
+
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  number: text("number").notNull().unique(), // NIM1004
+  publicToken: text("public_token").notNull(), // lets the buyer open the confirmation page
+  customerId: integer("customer_id").references(() => customers.id),
+  email: text("email").notNull(),
+  country: text("country").notNull(),
+  currency: text("currency").notNull(),
+  subtotal: integer("subtotal").notNull(),
+  shipping: integer("shipping").notNull(),
+  codFee: integer("cod_fee").notNull().default(0),
+  total: integer("total").notNull(),
+  paymentMethod: text("payment_method").notNull(), // stripe | cod
+  paymentStatus: text("payment_status").notNull(), // pending | paid | failed | cod_due | refunded
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  status: text("status").$type<OrderStatus>().notNull(),
+  warehouseCode: text("warehouse_code"),
+  tatMinDays: integer("tat_min_days"),
+  tatMaxDays: integer("tat_max_days"),
+  shippingAddress: jsonb("shipping_address").$type<Address>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orderItems = pgTable("order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  productId: integer("product_id").references(() => products.id),
+  sku: text("sku").notNull(),
+  title: text("title").notNull(),
+  unitPrice: integer("unit_price").notNull(),
+  quantity: integer("quantity").notNull(),
+});
+
+/** Every stage change, for the timeline in My account and in Atlas. */
+export const orderEvents = pgTable("order_events", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const newsletter = pgTable("newsletter", {
+  email: text("email").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

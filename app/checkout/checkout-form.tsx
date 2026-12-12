@@ -1,0 +1,129 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { useCart } from "@/components/cart";
+import type { ClientCatalog } from "@/lib/catalog-for-client";
+import { totalsFor } from "@/lib/totals";
+import { arrivalWindow, money } from "@/lib/money";
+
+let stripePromise: Promise<Stripe | null> | null = null;
+const getStripe = (key: string) => (stripePromise ??= loadStripe(key));
+
+export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatalog; publishableKey: string }) {
+  const { lines, ready } = useCart();
+  const [method, setMethod] = useState<"stripe" | "cod">("stripe");
+  const c = catalog.country;
+  const t = totalsFor(catalog, lines, method === "cod");
+
+  if (!ready) return <div className="wrap empty" />;
+  if (!t.priced.length) return <div className="wrap empty"><h1>Your cart is empty</h1><Link className="btn" href="/collections/all">Continue shopping</Link></div>;
+  if (!c.enabled) return <div className="wrap"><p className="off">We don&apos;t ship to {c.name} yet.</p></div>;
+
+  const summary = (
+    <aside className="box sum" style={{ alignSelf: "start" }}>
+      <h3>Order</h3>
+      {t.priced.map((l) => <div key={l.handle}><span>{l.quantity} × {l.title}</span><span>{money(l.price * l.quantity, c.currency)}</span></div>)}
+      <div><span>Delivery</span><span>{t.shipping ? money(t.shipping, c.currency) : "Free"}</span></div>
+      {t.codFee > 0 && <div><span>Cash on delivery fee</span><span>{money(t.codFee, c.currency)}</span></div>}
+      <div className="tot"><span>Total</span><span>{money(t.total, c.currency)}</span></div>
+      <p className="date">Arrives {arrivalWindow(c.tatMinDays, c.tatMaxDays)}</p>
+    </aside>
+  );
+
+  const form = <Form catalog={catalog} method={method} setMethod={setMethod} total={t.total} stripeOn={!!publishableKey} />;
+  return (
+    <div className="wrap"><div className="two">
+      {publishableKey && method === "stripe" ? (
+        <Elements stripe={getStripe(publishableKey)} options={{
+          mode: "payment", amount: t.total, currency: c.currency.toLowerCase(),
+          appearance: { theme: "stripe", variables: { colorPrimary: "#151515", borderRadius: "10px" } },
+        }}>{form}</Elements>
+      ) : form}
+      {summary}
+    </div></div>
+  );
+}
+
+function Form({ catalog, method, setMethod, total, stripeOn }: {
+  catalog: ClientCatalog; method: "stripe" | "cod"; setMethod: (m: "stripe" | "cod") => void; total: number; stripeOn: boolean;
+}) {
+  const c = catalog.country;
+  const { lines } = useCart();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // useStripe/useElements only work inside <Elements>; outside they return null.
+  const stripe = useStripeSafe();
+  const elements = useElementsSafe();
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const f = new FormData(e.currentTarget);
+      const v = (k: string) => String(f.get(k) ?? "").trim();
+      if (method === "stripe") {
+        if (!stripe || !elements) throw new Error("Payments aren't set up on this site yet.");
+        const { error: invalid } = await elements.submit();
+        if (invalid) throw new Error(invalid.message);
+      }
+      const res = await fetch("/api/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          country: c.code, email: v("email"), paymentMethod: method,
+          items: lines.map((l) => ({ handle: l.handle, quantity: l.quantity })),
+          address: { firstName: v("firstName"), lastName: v("lastName"), line1: v("line1"), line2: v("line2") || undefined, city: v("city"), region: v("region") || undefined, postcode: v("postcode") || undefined, phone: v("phone") },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+      if (method === "cod") { window.location.href = data.next; return; }
+      const { error: failed } = await stripe!.confirmPayment({
+        elements: elements!, clientSecret: data.clientSecret,
+        confirmParams: { return_url: new URL(data.next, window.location.origin).toString() },
+      });
+      if (failed) throw new Error(failed.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <h1>Checkout</h1>
+      <fieldset><legend>Contact</legend><div className="fields">
+        <label className="sm w">Email<input type="email" name="email" required autoComplete="email" /></label>
+        <label className="sm w">Mobile<input name="phone" required autoComplete="tel" /></label>
+      </div></fieldset>
+      <fieldset><legend>Delivery</legend><div className="fields">
+        <label className="sm">First name<input name="firstName" required autoComplete="given-name" /></label>
+        <label className="sm">Last name<input name="lastName" required autoComplete="family-name" /></label>
+        <label className="sm w">Address<input name="line1" required autoComplete="address-line1" /></label>
+        <label className="sm w">Apartment, villa, building (optional)<input name="line2" autoComplete="address-line2" /></label>
+        <label className="sm">City<input name="city" required autoComplete="address-level2" /></label>
+        <label className="sm">Area or state (optional)<input name="region" autoComplete="address-level1" /></label>
+        <label className="sm">Postcode (optional)<input name="postcode" autoComplete="postal-code" /></label>
+        <label className="sm">Country<input value={c.name} readOnly /></label>
+      </div></fieldset>
+      <fieldset><legend>Payment</legend><div className="pay">
+        <label className="opt"><input type="radio" name="pm" checked={method === "stripe"} onChange={() => setMethod("stripe")} />
+          <span>Card, Apple Pay or Google Pay<small>Apple Pay shows on Apple devices in Safari</small></span></label>
+        {method === "stripe" && (stripeOn ? <PaymentElement options={{ layout: "tabs" }} /> : <p className="off">Card payments switch on once the Stripe keys are added.</p>)}
+        {c.codEnabled && (
+          <label className="opt"><input type="radio" name="pm" checked={method === "cod"} onChange={() => setMethod("cod")} />
+            <span>Cash on delivery<small>{money(c.codFee, c.currency)} fee, pay the courier</small></span></label>
+        )}
+      </div></fieldset>
+      {error && <p className="err" role="alert">{error}</p>}
+      <button className="btn" style={{ width: "100%" }} disabled={busy || (method === "stripe" && !stripeOn)}>
+        {busy ? "Placing order…" : `${method === "cod" ? "Place order" : "Pay"} · ${money(total, c.currency)}`}
+      </button>
+    </form>
+  );
+}
+
+function useStripeSafe() { try { return useStripe(); } catch { return null; } }
+function useElementsSafe() { try { return useElements(); } catch { return null; } }

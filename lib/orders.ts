@@ -1,0 +1,126 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db, t } from "@/db";
+import type { Address, OrderStatus } from "@/db/schema";
+import { listCountries, shippingFor } from "./store";
+import { arrivalWindow } from "./money";
+import { orderConfirmationEmail, sendEmail } from "./email";
+
+export const checkoutSchema = z.object({
+  country: z.string().length(2),
+  email: z.string().email().max(200),
+  paymentMethod: z.enum(["stripe", "cod"]),
+  items: z.array(z.object({ handle: z.string().min(1).max(200), quantity: z.number().int().min(1).max(20) })).min(1).max(30),
+  address: z.object({
+    firstName: z.string().min(1).max(80), lastName: z.string().min(1).max(80),
+    line1: z.string().min(1).max(200), line2: z.string().max(200).optional(),
+    city: z.string().min(1).max(100), region: z.string().max(100).optional(), postcode: z.string().max(20).optional(),
+    phone: z.string().min(5).max(30),
+  }),
+});
+export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+export class CheckoutError extends Error {}
+
+export const STAGES: OrderStatus[] = ["placed", "confirmed", "packed", "shipped", "delivered"];
+
+/** Prices everything on the server from the database; never trusts amounts from the browser. */
+export async function createOrder(input: CheckoutInput, customerId: number | null) {
+  const country = (await listCountries()).find((c) => c.code === input.country);
+  if (!country || !country.enabled) throw new CheckoutError("We don't deliver to that country yet.");
+  if (input.paymentMethod === "cod" && !country.codEnabled) throw new CheckoutError("Cash on delivery isn't offered there.");
+
+  const handles = [...new Set(input.items.map((i) => i.handle))];
+  const rows = await db().select().from(t.products).where(and(inArray(t.products.handle, handles), eq(t.products.status, "active")));
+  const prices = rows.length
+    ? await db().select().from(t.productPrices).where(and(inArray(t.productPrices.productId, rows.map((r) => r.id)), eq(t.productPrices.currency, country.currency)))
+    : [];
+
+  const lines = input.items.map((i) => {
+    const p = rows.find((r) => r.handle === i.handle);
+    const price = p && prices.find((x) => x.productId === p.id);
+    if (!p || !price) throw new CheckoutError("Something in your cart isn't available any more.");
+    return { productId: p.id, sku: p.sku, title: p.title, unitPrice: price.amount, quantity: i.quantity };
+  });
+
+  const subtotal = lines.reduce((a, l) => a + l.unitPrice * l.quantity, 0);
+  const shipping = shippingFor(country, subtotal);
+  const codFee = input.paymentMethod === "cod" ? country.codFee : 0;
+  const total = subtotal + shipping + codFee;
+  const token = randomBytes(18).toString("base64url");
+  const address: Address = { ...input.address, country: country.code };
+
+  const [order] = await db().insert(t.orders).values({
+    number: `TMP-${token}`,
+    publicToken: token,
+    customerId,
+    email: input.email.toLowerCase(),
+    country: country.code,
+    currency: country.currency,
+    subtotal, shipping, codFee, total,
+    paymentMethod: input.paymentMethod,
+    paymentStatus: input.paymentMethod === "cod" ? "cod_due" : "pending",
+    status: input.paymentMethod === "cod" ? "placed" : "pending_payment",
+    warehouseCode: country.warehouseCode,
+    tatMinDays: country.tatMinDays,
+    tatMaxDays: country.tatMaxDays,
+    shippingAddress: address,
+  }).returning();
+
+  const number = `NIM${1000 + order.id}`;
+  await db().update(t.orders).set({ number }).where(eq(t.orders.id, order.id));
+  await db().insert(t.orderItems).values(lines.map((l) => ({ ...l, orderId: order.id })));
+  await db().insert(t.orderEvents).values({ orderId: order.id, status: order.status });
+
+  const saved = { ...order, number };
+  if (input.paymentMethod === "cod") await sendConfirmation(saved.id);
+  return saved;
+}
+
+/** Called by the Stripe webhook once the payment has gone through. Safe to call twice. */
+export async function markPaid(orderId: number, paymentIntentId: string) {
+  const [order] = await db().select().from(t.orders).where(eq(t.orders.id, orderId));
+  if (!order || order.paymentStatus === "paid") return;
+  await db().update(t.orders).set({ paymentStatus: "paid", status: "placed", stripePaymentIntentId: paymentIntentId }).where(eq(t.orders.id, orderId));
+  await db().insert(t.orderEvents).values({ orderId, status: "placed", note: "Payment received" });
+  await sendConfirmation(orderId);
+}
+
+export async function markPaymentFailed(orderId: number) {
+  await db().update(t.orders).set({ paymentStatus: "failed" }).where(and(eq(t.orders.id, orderId), eq(t.orders.paymentStatus, "pending")));
+}
+
+export async function getOrder(id: number) {
+  const [order] = await db().select().from(t.orders).where(eq(t.orders.id, id));
+  if (!order) return null;
+  const [items, events] = await Promise.all([
+    db().select().from(t.orderItems).where(eq(t.orderItems.orderId, id)),
+    db().select().from(t.orderEvents).where(eq(t.orderEvents.orderId, id)).orderBy(asc(t.orderEvents.createdAt)),
+  ]);
+  return { ...order, items, events };
+}
+
+export async function ordersForEmail(email: string) {
+  const list = await db().select().from(t.orders).where(eq(t.orders.email, email.toLowerCase())).orderBy(desc(t.orders.createdAt));
+  const visible = list.filter((o) => o.status !== "pending_payment");
+  if (!visible.length) return [];
+  const items = await db().select().from(t.orderItems).where(inArray(t.orderItems.orderId, visible.map((o) => o.id)));
+  return visible.map((o) => ({ ...o, items: items.filter((i) => i.orderId === o.id) }));
+}
+
+export const paymentLabel = (o: { paymentMethod: string; paymentStatus: string }) =>
+  o.paymentMethod === "cod" ? "Cash on delivery" : o.paymentStatus === "paid" ? "Paid" : "Awaiting payment";
+
+async function sendConfirmation(orderId: number) {
+  const o = await getOrder(orderId);
+  if (!o) return;
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  await sendEmail(orderConfirmationEmail({
+    number: o.number, firstName: o.shippingAddress.firstName, email: o.email, currency: o.currency,
+    total: o.total, subtotal: o.subtotal, shipping: o.shipping, codFee: o.codFee, paymentLabel: paymentLabel(o),
+    eta: arrivalWindow(o.tatMinDays ?? 1, o.tatMaxDays ?? 3, o.createdAt),
+    link: `${site}/orders/${o.id}?t=${o.publicToken}`,
+    items: o.items,
+  }));
+}
