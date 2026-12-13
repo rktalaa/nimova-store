@@ -4,6 +4,8 @@ import { db, t } from "@/db";
 import { listProducts, type Country } from "@/lib/store";
 import { ProductCard } from "./product-card";
 import { PostDate } from "./post-date";
+import { CopyCode } from "./header-bits";
+import { siteOffer } from "@/lib/discounts";
 
 type Block = { id: number; type: string; data: Record<string, unknown> };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -32,6 +34,25 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
   const d = b.data;
   switch (b.type) {
     case "hero":
+      if (s(d.style) === "offer") {
+        const live = s(d.code) ? await siteOffer(country.code, country.currency) : null;
+        const code = live && live.code === s(d.code) ? live.code : "";
+        return (
+          <section className="ho"><div className="wrap ho-in">
+            <div className="ho-t">
+              {s(d.eyebrow) && <span className="ho-eyebrow">{s(d.eyebrow)}</span>}
+              <h1>{s(d.title)}</h1>
+              {s(d.highlight) && <p className="ho-deal"><b>{s(d.highlight)}</b>{s(d.highlightSub) && <span>{s(d.highlightSub)}</span>}</p>}
+              {s(d.text) && <p className="ho-text">{s(d.text)}</p>}
+              <div className="ho-act">
+                {s(d.ctaHref) && <Link className="btn ho-btn" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
+                {code && <CopyCode code={code} />}
+              </div>
+            </div>
+            {(s(d.image) || s(d.mobileImage)) && <div className="ho-pic"><Pic d={d} /></div>}
+          </div></section>
+        );
+      }
       return (
         <div className={s(d.mobileImage) ? "hero has-m" : "hero"}>
           <Pic d={d} />

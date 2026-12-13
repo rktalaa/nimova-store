@@ -1,0 +1,43 @@
+// One-time home page refresh (13 Dec 2026): the first banner becomes a festival sale banner for code NIMOVA,
+// and the suction bowl banner gets a real product photo in place of the old graphic.
+// Runs on each Vercel build but only does anything the first time (a store_settings row marks it done),
+// so later edits made in the admin are never undone.
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { db, t } from "./index";
+
+const MARK = "home_banners_dec13";
+
+async function productImage(handle: string, nth: number) {
+  const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
+  if (!p) return "";
+  const imgs = await db().select({ url: t.productImages.url }).from(t.productImages).where(eq(t.productImages.productId, p.id)).orderBy(asc(t.productImages.position), asc(t.productImages.id));
+  return (imgs[nth] ?? imgs[0])?.url ?? "";
+}
+
+async function main() {
+  try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
+  if (done) { console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+
+  const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
+  const hero = blocks.find((b) => b.type === "hero");
+  const setImage = await productImage("mealtime-starter-set", 0);
+  if (hero) {
+    await d.update(t.cmsBlocks).set({ data: {
+      style: "offer", eyebrow: "Festival sale", title: "Introducing the nimova festival offer",
+      highlight: "Flat 20% off", highlightSub: "your first order",
+      text: "Feeding essentials for your little one's first bites. Cash on delivery, delivered to your door.",
+      code: "NIMOVA", ctaLabel: "Shop the sale", ctaHref: "/collections/all",
+      image: setImage || String(hero.data.image ?? ""), mobileImage: "",
+    } }).where(eq(t.cmsBlocks.id, hero.id));
+  }
+  const bowl = blocks.find((b) => b.type === "banner" && b.data.ctaHref === "/products/3-in-1-baby-bowl");
+  const bowlImage = await productImage("3-in-1-baby-bowl", 2);
+  if (bowl && bowlImage) await d.update(t.cmsBlocks).set({ data: { ...bowl.data, image: bowlImage } }).where(eq(t.cmsBlocks.id, bowl.id));
+
+  await d.insert(t.storeSettings).values({ key: MARK, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log(`Home banners refreshed (hero ${hero ? "updated" : "missing"}, bowl banner ${bowl && bowlImage ? "updated" : "unchanged"}).`);
+}
+
+main().then(() => process.exit(0), (e) => { console.error("[home banners] skipped (store still builds):", e instanceof Error ? e.message : e); process.exit(0); });

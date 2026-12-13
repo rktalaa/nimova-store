@@ -137,3 +137,16 @@ export function OfferStrip({ text, code }: { text: string; code: string }) {
     </div>
   );
 }
+
+/** A discount code with a Copy button, used on the sale banner. */
+export function CopyCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button type="button" className="offer-code ho-code" aria-label={`Copy code ${code}`} onClick={async () => {
+      try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* copying isn't allowed here */ }
+    }}>
+      <span className="ho-code-l">Use code</span>{code}
+      <span className="offer-copy">{copied ? "Copied" : "Copy"}</span>
+    </button>
+  );
+}

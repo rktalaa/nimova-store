@@ -38,6 +38,18 @@ export function BlockForm(props: P) {
             {s(d.mobileImage) && <button type="button" className="btn alt sm" onClick={() => set("mobileImage", "")}>Use the main picture on phones</button>}
           </div>
         </div>
+        {type === "hero" && <>
+          <label className="sm">Look
+            <select className="f" value={s(d.style)} onChange={(e) => set("style", e.target.value)}><option value="">Photo with text on it</option><option value="offer">Sale banner (offer, code and product picture)</option></select>
+          </label>
+          {s(d.style) === "offer" && <>
+            {field("eyebrow", "Small label above the headline, e.g. Festival sale")}
+            {field("highlight", "Big offer line, e.g. Flat 20% off")}
+            {field("highlightSub", "Under the offer line, e.g. your first order")}
+            {field("code", "Discount code to show with a Copy button (shows only while the code is live)")}
+            <span className="date w">A product picture on a plain background works best for the sale banner.</span>
+          </>}
+        </>}
         {field("title", "Headline")}
         {field("text", "Text", 3)}
         {field("ctaLabel", "Button text")}
