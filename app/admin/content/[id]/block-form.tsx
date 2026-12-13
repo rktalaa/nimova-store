@@ -3,7 +3,10 @@ import { useActionState, useState } from "react";
 import { saveBlockAction } from "../../content-actions";
 import { ImageAdd } from "../../image-upload";
 
-type P = { id: number; type: string; data: Record<string, unknown>; country: string; enabled: boolean; uploads: boolean; countries: string[]; products: { handle: string; title: string; status: string }[] };
+type P = { id: number; type: string; data: Record<string, unknown>; country: string; enabled: boolean; uploads: boolean; countries: string[]; products: { handle: string; title: string; status: string; image: string }[] };
+type SoonItem = { title: string; image: string; href: string };
+const soonItem = (x: unknown): SoonItem => typeof x === "string" ? { title: x, image: "", href: "" }
+  : x && typeof x === "object" ? { title: s((x as SoonItem).title), image: s((x as SoonItem).image), href: s((x as SoonItem).href) } : { title: "", image: "", href: "" };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function BlockForm(props: P) {
@@ -60,11 +63,45 @@ export function BlockForm(props: P) {
         </div>);
       })}
       {type === "journal" && <>{field("title", "Heading")}{field("blog", "Blog (news unless you have another)")}</>}
-      {type === "soon" && <>
-        {field("title", "Heading")}
-        <label className="sm w">Product names, one per line
-          <textarea rows={6} value={items.map(String).join("\n")} onChange={(e) => set("items", e.target.value.split("\n"))} /></label>
-      </>}
+      {type === "soon" && (() => {
+        const list = items.map(soonItem);
+        const put = (i: number, k: keyof SoonItem, v: string) => set("items", list.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+        const move = (i: number, by: number) => { const n = [...list]; const [x] = n.splice(i, 1); n.splice(i + by, 0, x); set("items", n); };
+        return <>
+          {field("title", "Heading")}
+          <div className="w" style={{ display: "grid", gap: 12 }}>
+            <span className="sm">Products in this row, in the order they show. Each one shows its picture with the name under it; a product with no picture shows as a coloured tile.</span>
+            {list.map((it, i) => (
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: 12, border: "1px solid var(--line, #e5e5e5)", borderRadius: 10 }}>
+                <div>{it.image ? <img src={it.image} alt="" style={{ width: 96, height: 96, objectFit: "contain", background: "#fff", borderRadius: 8 }} />
+                  : <div style={{ width: 96, height: 96, borderRadius: 8, background: "#f3eee7", display: "grid", placeItems: "center", fontSize: 12, color: "#777" }}>No picture</div>}</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  <label className="sm">Name<input value={it.title} maxLength={120} onChange={(e) => put(i, "title", e.target.value)} /></label>
+                  <ImageAdd folder="banners" label={it.image ? "Replace the picture" : "Picture"} onAdd={(url) => put(i, "image", url)} />
+                  <label className="sm">Link when clicked (empty: not clickable), e.g. /products/straw-cup<input value={it.href} onChange={(e) => put(i, "href", e.target.value)} /></label>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {i > 0 && <button type="button" className="btn alt sm" onClick={() => move(i, -1)}>Move left</button>}
+                    {i < list.length - 1 && <button type="button" className="btn alt sm" onClick={() => move(i, 1)}>Move right</button>}
+                    {it.image && <button type="button" className="btn alt sm" onClick={() => put(i, "image", "")}>Remove picture</button>}
+                    <button type="button" className="btn alt sm" style={{ color: "#b42318" }} onClick={() => set("items", list.filter((_, j) => j !== i))}>Remove</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {list.length < 12 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button type="button" className="btn alt sm" onClick={() => set("items", [...list, { title: "", image: "", href: "" }])}>Add a product</button>
+              {products.length > 0 && <select className="f" value="" onChange={(e) => {
+                const p = products.find((x) => x.handle === e.target.value);
+                if (p) set("items", [...list, { title: p.title, image: p.image, href: p.status === "active" ? `/products/${p.handle}` : "" }]);
+              }} style={{ maxWidth: 320 }}>
+                <option value="">or add one from your products…</option>
+                {products.map((p) => <option key={p.handle} value={p.handle}>{p.title}{p.status !== "active" ? ` (${p.status})` : ""}</option>)}
+              </select>}
+            </div>}
+            {!uploads && <span className="date">File upload turns on once a Blob store is connected in Vercel; pasted picture links work now.</span>}
+          </div>
+        </>;
+      })()}
       <label className="sm">Shows in
         <select className="f" name="country" defaultValue={props.country}><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{c} only</option>)}</select>
       </label>

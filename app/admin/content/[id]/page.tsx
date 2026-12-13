@@ -15,7 +15,7 @@ export default async function EditBlock({ params, searchParams }: { params: Prom
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const b = await getBlock(Number(id) || 0);
   if (!b) notFound();
-  const [countries, products] = await Promise.all([allCountries(), b.type === "products" ? adminProducts() : Promise.resolve([])]);
+  const [countries, products] = await Promise.all([allCountries(), b.type === "products" || b.type === "soon" ? adminProducts() : Promise.resolve([])]);
   return (
     <div className="wrap" style={{ maxWidth: 820 }}>
       <p style={{ marginTop: 20 }}><Link href="/admin/content">← Home page</Link></p>
@@ -24,7 +24,7 @@ export default async function EditBlock({ params, searchParams }: { params: Prom
       {sp.saved && <p className="off" style={{ background: "#d8efd5" }}>Saved. It shows on the store now{b.enabled ? "" : " once you switch it on"}.</p>}
       <BlockForm
         id={b.id} type={b.type} data={b.data} country={b.country ?? ""} enabled={b.enabled} uploads={uploadsReady()}
-        countries={countries.map((c) => c.code)} products={products.map((p) => ({ handle: p.handle, title: p.title, status: p.status }))}
+        countries={countries.map((c) => c.code)} products={products.map((p) => ({ handle: p.handle, title: p.title, status: p.status, image: p.images[0]?.url ?? "" }))}
       />
       <form action={blockListAction} style={{ marginTop: 24 }}>
         <input type="hidden" name="id" value={b.id} /><input type="hidden" name="op" value="delete" />

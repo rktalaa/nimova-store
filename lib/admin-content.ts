@@ -7,7 +7,7 @@ export const BLOCK_TYPES: Record<string, { label: string; help: string }> = {
   products: { label: "Product row", help: "A row of products you pick." },
   values: { label: "Three promises", help: "Three short headings with a line each." },
   journal: { label: "Blog posts", help: "The latest four posts from a blog." },
-  soon: { label: "Coming soon", help: "Tiles naming products that are on the way." },
+  soon: { label: "Coming soon", help: "A row of products that are on the way, each with its picture and name, like Dropping in a few weeks." },
 };
 
 export async function homeBlocks(page = "home") {
@@ -23,7 +23,7 @@ export async function addBlock(type: string, page = "home") {
   if (!(type in BLOCK_TYPES)) throw new Error("Unknown block type");
   const [{ m }] = await db().select({ m: max(t.cmsBlocks.position) }).from(t.cmsBlocks).where(eq(t.cmsBlocks.page, page));
   const data: Record<string, unknown> =
-    type === "values" ? { items: [["", ""], ["", ""], ["", ""]] } : type === "products" ? { title: "", handles: [] } : type === "soon" ? { title: "", items: [] } : { title: "" };
+    type === "values" ? { items: [["", ""], ["", ""], ["", ""]] } : type === "products" ? { title: "", handles: [] } : type === "soon" ? { title: "Dropping in a few weeks", items: [] } : { title: "" };
   const [b] = await db().insert(t.cmsBlocks).values({ page, position: (m ?? 0) + 1, type, data, enabled: false }).returning();
   return b;
 }

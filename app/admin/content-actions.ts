@@ -25,7 +25,17 @@ function clean(type: string, d: Record<string, unknown>): Record<string, unknown
     case "products": return { title: str(d.title), handles: Array.isArray(d.handles) ? d.handles.map((h) => str(h, 120)).filter(Boolean).slice(0, 12) : [] };
     case "values": return { items: (Array.isArray(d.items) ? d.items : []).slice(0, 6).map((x) => (Array.isArray(x) ? [str(x[0], 80), str(x[1], 300)] : ["", ""])).filter(([h]) => h) };
     case "journal": return { title: str(d.title), blog: str(d.blog, 60).replace(/[^a-z0-9-]/g, "") || "news" };
-    case "soon": return { title: str(d.title), items: (Array.isArray(d.items) ? d.items : []).map((x) => str(x, 120)).filter(Boolean).slice(0, 12) };
+    case "soon": {
+      const items = (Array.isArray(d.items) ? d.items : []).map((x) => {
+        const o = (typeof x === "string" ? { title: x } : x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+        return { title: str(o.title, 120), image: str(o.image, 1000), href: str(o.href, 500) };
+      }).filter((x) => x.title).slice(0, 12);
+      const bad = items.find((x) => x.image && !okImageUrl(x.image));
+      if (bad) return `The picture for ${bad.title} must be a link starting with https:// or /.`;
+      const badHref = items.find((x) => !okHref(x.href));
+      if (badHref) return `The link for ${badHref.title} must start with / (a page on this store) or https://.`;
+      return { title: str(d.title), items };
+    }
     default: return "Unknown block type.";
   }
 }

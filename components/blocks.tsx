@@ -74,17 +74,26 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
         </div></section>
       );
     }
-    case "soon":
+    case "soon": {
+      const items = (Array.isArray(d.items) ? d.items : []).map((x) =>
+        typeof x === "string" ? { title: x, image: "", href: "" } : { title: s((x as Record<string, unknown>)?.title), image: s((x as Record<string, unknown>)?.image), href: s((x as Record<string, unknown>)?.href) })
+        .filter((x) => x.title);
+      if (!items.length) return null;
       return (
         <section className="band"><div className="wrap">
           <div className="row"><h2>{s(d.title)}</h2></div>
-          <div className="rail">{(d.items as string[] ?? []).map((x, i) => (
-            <div key={x} className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
-              <span>{x}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
-            </div>))}
+          <div className="rail">{items.map((x, i) => {
+            const tile = x.image
+              ? <><div className="soon-pic"><img src={x.image} alt={x.title} loading="lazy" /></div><span className="soon-name">{x.title}</span></>
+              : <div className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
+                  <span>{x.title}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
+                </div>;
+            return x.href ? <Link key={i} href={x.href} className="soon-item">{tile}</Link> : <div key={i} className="soon-item">{tile}</div>;
+          })}
           </div>
         </div></section>
       );
+    }
     default:
       return null;
   }

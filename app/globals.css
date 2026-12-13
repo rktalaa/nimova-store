@@ -57,6 +57,10 @@ main{min-height:60vh}
 .side a{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;text-decoration:none}
 .side img{border-radius:8px;aspect-ratio:1;object-fit:cover}
 .date{color:var(--mute);font-size:14px}
+.soon-item{display:grid;gap:14px;text-decoration:none;color:inherit}
+.soon-pic{aspect-ratio:1;display:grid;place-items:center;background:#fff;border-radius:10px;overflow:hidden}
+.soon-pic img{width:100%;height:100%;object-fit:contain}
+.soon-name{text-align:center;font:400 16px/1.3 var(--font-body)}
 .soon{display:grid;place-items:center;text-align:center;aspect-ratio:1;border-radius:10px;padding:16px;font:500 19px/1.25 var(--font-head);color:#1b1b1b}
 .site-footer{background:var(--peach);margin-top:40px}
 .site-footer .wrap{padding-top:48px;padding-bottom:32px}
