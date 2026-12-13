@@ -6,6 +6,20 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, t } from "./index";
 
 const MARK = "home_banners_dec13";
+const MARK2 = "home_hero_title_dec13b";
+const OLD_TITLE = "Introducing the nimova festival offer";
+const TITLE = "Celebrate the season with nimova"; // Raman's pick, 13 Dec 2026
+
+/** Second pass: swaps the sale banner headline once, only if it still has the first wording. */
+async function retitle() {
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK2}`);
+  if (done) return;
+  const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero")));
+  for (const h of heroes) if (h.data.title === OLD_TITLE) await d.update(t.cmsBlocks).set({ data: { ...h.data, title: TITLE } }).where(eq(t.cmsBlocks.id, h.id));
+  await d.insert(t.storeSettings).values({ key: MARK2, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log("Sale banner headline updated.");
+}
 
 async function productImage(handle: string, nth: number) {
   const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
@@ -18,14 +32,14 @@ async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
-  if (done) { console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+  if (done) { await retitle(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
 
   const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
   const hero = blocks.find((b) => b.type === "hero");
   const setImage = await productImage("mealtime-starter-set", 0);
   if (hero) {
     await d.update(t.cmsBlocks).set({ data: {
-      style: "offer", eyebrow: "Festival sale", title: "Introducing the nimova festival offer",
+      style: "offer", eyebrow: "Festival sale", title: TITLE,
       highlight: "Flat 20% off", highlightSub: "your first order",
       text: "Feeding essentials for your little one's first bites. Cash on delivery, delivered to your door.",
       code: "NIMOVA", ctaLabel: "Shop the sale", ctaHref: "/collections/all",
@@ -37,6 +51,7 @@ async function main() {
   if (bowl && bowlImage) await d.update(t.cmsBlocks).set({ data: { ...bowl.data, image: bowlImage } }).where(eq(t.cmsBlocks.id, bowl.id));
 
   await d.insert(t.storeSettings).values({ key: MARK, value: true, updatedBy: "build" }).onConflictDoNothing();
+  await d.insert(t.storeSettings).values({ key: MARK2, value: true, updatedBy: "build" }).onConflictDoNothing();
   console.log(`Home banners refreshed (hero ${hero ? "updated" : "missing"}, bowl banner ${bowl && bowlImage ? "updated" : "unchanged"}).`);
 }
 
