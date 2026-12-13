@@ -39,7 +39,7 @@ main{min-height:60vh}
 .card .ph{background:#f6f6f4;border-radius:10px;overflow:hidden;aspect-ratio:1}
 .card .ph img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
 .card:hover .ph img{transform:scale(1.03)}
-.card .ph.two{position:relative}.card .ph .alt{position:absolute;inset:0;opacity:0;transition:opacity .35s}
+.card .ph.has-alt{position:relative}.card .ph .alt{position:absolute;inset:0;opacity:0;transition:opacity .35s}
 @media(hover:hover){.card:hover .ph .alt{opacity:1}}
 .card h3{font-size:17px;font-family:var(--font-body);font-weight:500;margin:12px 0 4px;line-height:1.35}
 .price{font-weight:600}
@@ -67,7 +67,7 @@ main{min-height:60vh}
 .marquee:hover .marquee-track,.marquee:focus-within .marquee-track{animation-play-state:paused}
 @keyframes marquee{to{transform:translateX(calc(-50% - 10px))}}
 @media(prefers-reduced-motion:reduce){.marquee{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.marquee-track{animation:none}.marquee-track>[aria-hidden]{display:none}}
-.soon-pic{aspect-ratio:1;display:grid;place-items:center;background:#f6f4f0;border-radius:12px;overflow:hidden}
+.soon-pic{aspect-ratio:1;display:grid;place-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .soon-pic img{width:100%;height:100%;object-fit:contain}
 .soon-name{text-align:center;font:500 15px/1.35 var(--font-body)}
 .soon{display:grid;place-items:center;text-align:center;aspect-ratio:1;border-radius:10px;padding:16px;font:500 19px/1.25 var(--font-head);color:#1b1b1b}
