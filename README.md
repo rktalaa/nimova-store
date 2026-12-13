@@ -6,7 +6,7 @@ The admin lives at /admin. It has orders today: an order list by stage, an order
 
 To open the admin, set ADMIN_PASSWORD in Vercel (12 characters or more) and redeploy. Sign in at /admin with no email and that password, then add teammates under Team. Each gets a one-time setup link (72 hours) and their own password. Roles: Owner (everything), Manager (orders, products, home page, countries), Operations (orders only).
 
-For image uploads, connect a Blob store in the Vercel project's Storage tab. Products can be added one by one, or in bulk from a Shopify product export or the store's own CSV template (Products > Import). To run the admin on its own address, add that domain to the Vercel project and set ADMIN_HOST to it. Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
+For image uploads, connect a Blob store in the Vercel project's Storage tab. Products can be added one by one, or in bulk from a Shopify product export or the store's own CSV template (Products > Import). To run the admin on its own address, add that domain to the Vercel project and set ADMIN_HOST to it. The live admin is at stores.talaabrands.team (a DNS-only CNAME in Cloudflare pointing at Vercel). Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
 
 ## What's here
 
