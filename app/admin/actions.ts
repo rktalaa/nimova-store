@@ -17,7 +17,7 @@ export async function login(_: string | null, form: FormData) {
     return "That email and password don't match.";
   }
   (await cookies()).set(ADMIN_COOKIE, value, adminCookieOptions);
-  redirect("/admin/orders");
+  redirect("/admin/login");
 }
 
 export async function logout() {

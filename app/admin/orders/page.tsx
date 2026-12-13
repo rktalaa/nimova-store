@@ -19,7 +19,6 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   return (
     <div className="wrap">
       <h1>Orders</h1>
-      {sp.denied === "1" && <p className="off">Your role can't open that page. Ask the owner if you need it.</p>}
       <div className="chips">
         {TABS.map((s) => (
           <Link key={s || "all"} href={href(s)} className={(sp.status ?? "") === s ? "on" : ""}>

@@ -51,6 +51,29 @@ export const productPrices = pgTable("product_prices", {
   compareAt: integer("compare_at"),
 }, (t) => [primaryKey({ columns: [t.productId, t.currency] })]);
 
+/** Where stock is kept and shipped from. Countries point at one by code. */
+export const warehouses = pgTable("warehouses", {
+  code: text("code").primaryKey(), // e.g. DXB-01
+  name: text("name").notNull(),
+  country: text("country"), // 2 letters
+  city: text("city"),
+  address: text("address"),
+  contact: text("contact"), // person or phone for the courier
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Every change to stock on hand, so counts can be traced. */
+export const stockMoves = pgTable("stock_moves", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  warehouseCode: text("warehouse_code").notNull(),
+  change: integer("change").notNull(), // +5 received, -2 shipped
+  after: integer("after").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Stock per warehouse. */
 export const inventory = pgTable("inventory", {
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
@@ -141,6 +164,8 @@ export const orders = pgTable("orders", {
   trackingNumber: text("tracking_number"),
   trackingUrl: text("tracking_url"),
   codCollectedAt: timestamp("cod_collected_at", { withTimezone: true }),
+  discountCode: text("discount_code"),
+  discount: integer("discount").notNull().default(0), // minor units, taken off the subtotal
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -173,12 +198,32 @@ export const adminUsers = pgTable("admin_users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
-  role: text("role").notNull().default("ops"), // owner | manager | ops
+  role: text("role").notNull().default("ops"), // owner | member (manager and ops are older presets)
+  areas: jsonb("areas").$type<string[]>(), // tabs a non-owner can open; null = the preset for their role
   passwordHash: text("password_hash"), // scrypt; empty until they open their setup link
   setupTokenHash: text("setup_token_hash"),
   setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
   sessionVersion: integer("session_version").notNull().default(1), // raised to sign them out everywhere
   disabled: boolean("disabled").notNull().default(false),
   lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Discount codes customers type at checkout. */
+export const discounts = pgTable("discounts", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(), // stored upper case
+  kind: text("kind").notNull(), // percent | fixed | free_shipping
+  value: integer("value").notNull().default(0), // percent (1-100), or minor units for fixed
+  currency: text("currency"), // needed for fixed amounts and a minimum order
+  minSubtotal: integer("min_subtotal"), // minor units in currency
+  countries: jsonb("countries").$type<string[]>().notNull().default([]), // empty = every country
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  usageLimit: integer("usage_limit"), // null = no limit
+  usedCount: integer("used_count").notNull().default(0),
+  oncePerEmail: boolean("once_per_email").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

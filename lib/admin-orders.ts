@@ -2,6 +2,7 @@ import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { db, t } from "@/db";
 import type { OrderStatus } from "@/db/schema";
 import { getOrder } from "./orders";
+import { takeShipped } from "./admin-stock";
 import { orderUpdateEmail, sendEmail, type UpdateKind } from "./email";
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -65,6 +66,7 @@ export async function moveOrder(number: string, to: OrderStatus, extra: { carrie
   // Only moves if nobody else changed it meanwhile.
   const moved = await db().update(t.orders).set(set).where(and(eq(t.orders.id, o.id), eq(t.orders.status, o.status))).returning({ id: t.orders.id });
   if (!moved.length) throw new AdminError("Someone else just changed this order. Reload and try again.");
+  if (to === "shipped") await takeShipped(o.id, o.number, o.warehouseCode);
 
   let note = extra.note?.trim().slice(0, 500) || null;
   if (EMAILED.includes(to)) {

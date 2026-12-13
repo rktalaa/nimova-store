@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Upload products" };
 
 export default async function ImportPage() {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   const { currencies } = await catalogSetup();
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>

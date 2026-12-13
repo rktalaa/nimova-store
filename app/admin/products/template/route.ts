@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const me = await currentAdmin();
-  if (!me || !can(me, "catalog")) return new Response("Sign in at /admin first.", { status: 401 });
+  if (!me || !can(me, "products")) return new Response("Sign in at /admin first.", { status: 401 });
   const { currencies, warehouses } = await catalogSetup();
   const header = ["handle", "sku", "title", "type", "age", "status", "sort", "lead", "points", "body", "weight_grams", "tags", "images",
     ...currencies.flatMap((c) => [`price_${c}`, `compare_${c}`]), ...warehouses.map((w) => `stock_${w}`)];

@@ -4,17 +4,18 @@ import { db, t } from "@/db";
 import { parseCsv, toCsv } from "./csv";
 import { minorPerUnit, toMinor } from "./money";
 import { copyImage, okImageUrl } from "./upload";
+import { listWarehouses, setOnHand } from "./admin-stock";
 
 export class CatalogError extends Error {}
 
-/** Currencies the store prices in, and the warehouses it ships from, both from the countries settings. */
+/** Currencies the store prices in (from countries), and the active warehouses (from the Warehouses tab, plus codes still in use). */
 export async function catalogSetup() {
-  const [countries, stock] = await Promise.all([
+  const [countries, whs] = await Promise.all([
     db().select().from(t.countries).orderBy(asc(t.countries.sortOrder)),
-    db().selectDistinct({ w: t.inventory.warehouseCode }).from(t.inventory),
+    listWarehouses(),
   ]);
   const currencies = [...new Set(countries.map((c) => c.currency))];
-  const warehouses = [...new Set([...countries.map((c) => c.warehouseCode).filter((w): w is string => !!w), ...stock.map((s) => s.w)])];
+  const warehouses = whs.filter((w) => w.active).map((w) => w.code);
   return { currencies, warehouses };
 }
 
@@ -58,14 +59,14 @@ export const productSchema = z.object({
   tags: z.array(z.string().min(1).max(60)).max(40),
   images: z.array(z.object({ url: z.string().max(1000).refine(okImageUrl, "Image links must start with https:// or /."), alt: z.string().max(200).nullable() })).max(20),
   prices: z.record(z.string().regex(/^[A-Z]{3}$/), z.object({ amount: z.number().int().min(0), compareAt: z.number().int().min(0).nullable() })),
-  stock: z.record(z.string().min(1).max(40), z.number().int().min(0).max(10000000)),
+  stock: z.record(z.string().min(1).max(40), z.number().int().min(0).max(10000000)).optional(),
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 
 /** Creates or updates one product with its images, prices and stock. Matches by id, else by web address. */
-export async function saveProduct(raw: ProductInput) {
+export async function saveProduct(raw: ProductInput, stockReason = "Product edit") {
   const p = productSchema.parse(raw);
   const fields = {
     handle: p.handle, sku: p.sku, title: p.title, productType: p.productType, ageFrom: p.ageFrom, status: p.status, sortOrder: p.sortOrder,
@@ -86,9 +87,8 @@ export async function saveProduct(raw: ProductInput) {
   await db().delete(t.productPrices).where(eq(t.productPrices.productId, id));
   const prices = Object.entries(p.prices);
   if (prices.length) await db().insert(t.productPrices).values(prices.map(([currency, v]) => ({ productId: id!, currency, amount: v.amount, compareAt: v.compareAt })));
-  await db().delete(t.inventory).where(eq(t.inventory.productId, id));
-  const stock = Object.entries(p.stock);
-  if (stock.length) await db().insert(t.inventory).values(stock.map(([warehouseCode, onHand]) => ({ productId: id!, warehouseCode, onHand })));
+  // Stock is only touched when given, and each change is logged in stock moves.
+  for (const [w, qty] of Object.entries(p.stock ?? {})) await setOnHand(id, w, qty, stockReason);
   return { id, created };
 }
 
@@ -153,7 +153,7 @@ export async function importProducts(text: string, opts: { shopifyCurrency: stri
       } });
       if (wh && num(v["Variant Inventory Qty"]) != null) stockNote = true;
     }
-    if (stockNote && setup.warehouses.length > 1) res.warnings.push(`Shopify stock went to warehouse ${wh}. Move it in the product if it belongs elsewhere.`);
+    if (stockNote && setup.warehouses.length > 1) res.warnings.push(`Shopify stock went to warehouse ${wh}. Move it in Inventory if it belongs elsewhere.`);
   } else if ("handle" in rows[0]) {
     rows.forEach((r, i) => {
       const line = `Row ${i + 2}${r.handle ? ` (${r.handle})` : ""}`;
@@ -194,7 +194,7 @@ export async function importProducts(text: string, opts: { shopifyCurrency: stri
   for (const { line, p } of inputs) {
     try {
       if (opts.copyImages) p.images = await Promise.all(p.images.map(async (im) => ({ ...im, url: im.url.includes("cdn.shopify.com") ? await copyImage(im.url, "products") : im.url })));
-      const r = await saveProduct(p);
+      const r = await saveProduct(p, "CSV import");
       (r.created ? res.created : res.updated).push(p.handle);
     } catch (e) {
       const msg = e instanceof z.ZodError ? e.issues.map((x) => x.message).join("; ") : e instanceof CatalogError ? e.message : "couldn't be saved";

@@ -28,6 +28,7 @@ export default async function Invoice({ params }: { params: Promise<{ number: st
         <thead><tr><th>Item</th><th>SKU</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Unit</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
         <tbody>
           {o.items.map((i) => <tr key={i.id}><td>{i.title}</td><td>{i.sku}</td><td style={{ textAlign: "right" }}>{i.quantity}</td><td style={{ textAlign: "right" }}>{money(i.unitPrice, o.currency)}</td><td style={{ textAlign: "right" }}>{money(i.unitPrice * i.quantity, o.currency)}</td></tr>)}
+          {o.discount > 0 && <tr><td colSpan={4}>Discount{o.discountCode ? ` (${o.discountCode})` : ""}</td><td style={{ textAlign: "right" }}>−{money(o.discount, o.currency)}</td></tr>}
           <tr><td colSpan={4}>Delivery</td><td style={{ textAlign: "right" }}>{money(o.shipping, o.currency)}</td></tr>
           {o.codFee > 0 && <tr><td colSpan={4}>Cash on delivery fee</td><td style={{ textAlign: "right" }}>{money(o.codFee, o.currency)}</td></tr>}
           <tr><td colSpan={4}><b>Total</b></td><td style={{ textAlign: "right" }}><b>{money(o.total, o.currency)}</b></td></tr>

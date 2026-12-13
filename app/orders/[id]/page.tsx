@@ -44,6 +44,7 @@ export default async function OrderPage({ params, searchParams }: {
       <aside className="box sum" style={{ alignSelf: "start" }}>
         <h3>Summary</h3>
         {order.items.map((i) => <div key={i.id}><span>{i.quantity} × {i.title}</span><span>{money(i.unitPrice * i.quantity, order.currency)}</span></div>)}
+        {order.discount > 0 && <div><span>Discount{order.discountCode ? ` (${order.discountCode})` : ""}</span><span>−{money(order.discount, order.currency)}</span></div>}
         <div><span>Delivery</span><span>{order.shipping ? money(order.shipping, order.currency) : "Free"}</span></div>
         {order.codFee > 0 && <div><span>Cash on delivery fee</span><span>{money(order.codFee, order.currency)}</span></div>}
         <div className="tot"><span>Total</span><span>{money(order.total, order.currency)}</span></div>

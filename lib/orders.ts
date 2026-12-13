@@ -3,14 +3,17 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
 import type { Address, OrderStatus } from "@/db/schema";
-import { listCountries, shippingFor } from "./store";
-import { arrivalWindow } from "./money";
+import { listCountries } from "./store";
+import { arrivalWindow, money } from "./money";
+import { applyDiscount } from "./discount-math";
+import { findDiscount, redeemDiscount } from "./discounts";
 import { orderConfirmationEmail, sendEmail } from "./email";
 
 export const checkoutSchema = z.object({
   country: z.string().length(2),
   email: z.string().email().max(200),
   paymentMethod: z.enum(["stripe", "cod"]),
+  discountCode: z.string().max(40).optional(),
   items: z.array(z.object({ handle: z.string().min(1).max(200), quantity: z.number().int().min(1).max(20) })).min(1).max(30),
   address: z.object({
     firstName: z.string().min(1).max(80), lastName: z.string().min(1).max(80),
@@ -45,9 +48,22 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   });
 
   const subtotal = lines.reduce((a, l) => a + l.unitPrice * l.quantity, 0);
-  const shipping = shippingFor(country, subtotal);
+  let discountCode: string | null = null;
+  let d = applyDiscount(null, subtotal);
+  if (input.discountCode?.trim()) {
+    const found = await findDiscount(input.discountCode, { country: country.code, currency: country.currency, email: input.email });
+    if ("error" in found) throw new CheckoutError(found.error);
+    d = applyDiscount(found.rule, subtotal);
+    if (d.short > 0) throw new CheckoutError(`Add ${money(d.short, country.currency)} more to use code ${found.rule.code}.`);
+    discountCode = found.rule.code;
+  }
+  const after = subtotal - d.discount;
+  // Same rule as lib/totals.ts: free delivery from a code, or once the discounted subtotal reaches the country's threshold.
+  const shipping = !subtotal || d.freeShipping || (country.freeShippingOver != null && after >= country.freeShippingOver) ? 0 : country.shippingFee;
   const codFee = input.paymentMethod === "cod" ? country.codFee : 0;
-  const total = subtotal + shipping + codFee;
+  const total = after + shipping + codFee;
+  // Cash orders count the use now; card orders count it once paid (markPaid).
+  if (discountCode && input.paymentMethod === "cod" && !(await redeemDiscount(discountCode))) throw new CheckoutError(`Code ${discountCode} has just been fully used.`);
   const token = randomBytes(18).toString("base64url");
   const address: Address = { ...input.address, country: country.code };
 
@@ -58,7 +74,7 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
     email: input.email.toLowerCase(),
     country: country.code,
     currency: country.currency,
-    subtotal, shipping, codFee, total,
+    subtotal, shipping, codFee, total, discountCode, discount: d.discount,
     paymentMethod: input.paymentMethod,
     paymentStatus: input.paymentMethod === "cod" ? "cod_due" : "pending",
     status: input.paymentMethod === "cod" ? "placed" : "pending_payment",
@@ -83,6 +99,7 @@ export async function markPaid(orderId: number, paymentIntentId: string) {
   const [order] = await db().select().from(t.orders).where(eq(t.orders.id, orderId));
   if (!order || order.paymentStatus === "paid") return;
   await db().update(t.orders).set({ paymentStatus: "paid", status: "placed", stripePaymentIntentId: paymentIntentId }).where(eq(t.orders.id, orderId));
+  if (order.discountCode) await redeemDiscount(order.discountCode); // paid already, so the order stands even if the code just ran out
   await db().insert(t.orderEvents).values({ orderId, status: "placed", note: "Payment received" });
   await sendConfirmation(orderId);
 }
@@ -118,7 +135,7 @@ export async function sendConfirmation(orderId: number) {
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   await sendEmail(orderConfirmationEmail({
     number: o.number, firstName: o.shippingAddress.firstName, email: o.email, currency: o.currency,
-    total: o.total, subtotal: o.subtotal, shipping: o.shipping, codFee: o.codFee, paymentLabel: paymentLabel(o),
+    total: o.total, subtotal: o.subtotal, discount: o.discount, discountCode: o.discountCode, shipping: o.shipping, codFee: o.codFee, paymentLabel: paymentLabel(o),
     eta: arrivalWindow(o.tatMinDays ?? 1, o.tatMaxDays ?? 3, o.createdAt),
     link: `${site}/orders/${o.id}?t=${o.publicToken}`,
     items: o.items,

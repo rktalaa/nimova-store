@@ -15,14 +15,14 @@ const payloadSchema = z.object({
   lead: z.string(), points: z.string(), body: z.string(), weightGrams: z.string(), tags: z.string(),
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
   prices: z.record(z.string(), z.object({ amount: z.string(), compareAt: z.string() })),
-  stock: z.record(z.string(), z.string()),
+  stock: z.record(z.string(), z.string()).optional(),
 });
 
 const n = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 const orNull = (s: string) => s.trim() || null;
 
 export async function saveProductAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   let id: number;
   try {
     const p = payloadSchema.parse(JSON.parse(String(form.get("payload") ?? "{}")));
@@ -34,8 +34,6 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
       const cmp = n(v.compareAt);
       prices[c] = { amount: toMinor(a, c), compareAt: cmp != null && cmp > a ? toMinor(cmp, c) : null };
     }
-    const stock: Record<string, number> = {};
-    for (const [w, v] of Object.entries(p.stock)) { const q = n(v); if (q != null) stock[w] = Math.max(0, Math.round(q)); }
     const saved = await saveProduct({
       id: p.id, handle: p.handle.trim(), sku: p.sku.trim(), title: p.title.trim(), productType: orNull(p.productType), ageFrom: orNull(p.ageFrom),
       status: p.status, sortOrder: p.sortOrder, lead: orNull(p.lead), body: orNull(p.body),
@@ -43,7 +41,7 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
       tags: p.tags.split(",").map((x) => x.trim()).filter(Boolean),
       weightGrams: n(p.weightGrams) == null ? null : Math.round(n(p.weightGrams)!),
       images: p.images.filter((i) => i.url.trim()).map((i) => ({ url: i.url.trim(), alt: orNull(i.alt) })),
-      prices, stock,
+      prices,
     });
     id = saved.id;
   } catch (e) {
@@ -57,7 +55,7 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
 }
 
 export async function uploadImageAction(form: FormData): Promise<{ url?: string; error?: string }> {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose an image first." };
   try {
@@ -70,7 +68,7 @@ export async function uploadImageAction(form: FormData): Promise<{ url?: string;
 }
 
 export async function importAction(_: ImportResult | { error: string } | null, form: FormData): Promise<ImportResult | { error: string }> {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose a CSV file first." };
   if (file.size > 3 * 1024 * 1024) return { error: "The file must be under 3 MB." };

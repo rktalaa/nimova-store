@@ -24,7 +24,7 @@ export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boo
   );
   return (
     <form action={act} className="adm-grid">
-      <input type="hidden" name="payload" value={JSON.stringify(p)} />
+      <input type="hidden" name="payload" value={JSON.stringify({ ...p, stock: undefined })} />
       <div>
         <div className="panel fields">
           <label className="sm w">Title<input value={p.title} required onChange={(e) => setP((x) => ({ ...x, title: e.target.value, handle: x.id || x.handle !== slug(x.title) ? x.handle : slug(e.target.value) }))} /></label>
@@ -77,9 +77,10 @@ export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boo
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Stock by warehouse</h3>
           {Object.entries(p.stock).map(([w, v]) => (
-            <label key={w} className="sm" style={{ marginBottom: 8 }}>{w}<input inputMode="numeric" value={v} onChange={(e) => setP((x) => ({ ...x, stock: { ...x.stock, [w]: e.target.value } }))} /></label>
+            <div key={w} className="row" style={{ marginBottom: 6 }}><span>{w}</span><b>{v || "0"}</b></div>
           ))}
-          {!Object.keys(p.stock).length && <p className="date">Add a warehouse code to a country in Settings first.</p>}
+          {!Object.keys(p.stock).length && <p className="date">Add a warehouse in the Warehouses tab first.</p>}
+          <p style={{ marginBottom: 0 }}><a href="/admin/inventory">Change stock in Inventory</a></p>
         </div>
         {err && <p className="err">{err}</p>}
         <button className="btn" disabled={pending} style={{ width: "100%" }}>{pending ? "Saving…" : "Save product"}</button>

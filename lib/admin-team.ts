@@ -1,14 +1,14 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
-import { hashPassword, newToken, tokenHash, type Role } from "@/lib/admin-auth";
+import { GRANTABLE, areasFor, hashPassword, newToken, tokenHash } from "@/lib/admin-auth";
 
 const SETUP_HOURS = 72;
 export class TeamError extends Error {}
 
 export async function teamList() {
   return db().select({
-    id: t.adminUsers.id, name: t.adminUsers.name, email: t.adminUsers.email, role: t.adminUsers.role, disabled: t.adminUsers.disabled,
+    id: t.adminUsers.id, name: t.adminUsers.name, email: t.adminUsers.email, role: t.adminUsers.role, areas: t.adminUsers.areas, disabled: t.adminUsers.disabled,
     hasPassword: t.adminUsers.passwordHash, setupExpiresAt: t.adminUsers.setupExpiresAt, lastSignInAt: t.adminUsers.lastSignInAt,
   }).from(t.adminUsers).orderBy(asc(t.adminUsers.name));
 }
@@ -20,8 +20,10 @@ export async function teamCount() {
 const memberSchema = z.object({
   name: z.string().trim().min(1, "Add a name").max(80),
   email: z.string().trim().toLowerCase().email("That email doesn't look right").max(200),
-  role: z.enum(["owner", "manager", "ops"]),
+  owner: z.boolean(),
+  areas: z.array(z.string()),
 });
+const cleanAreas = (a: string[]) => [...new Set(a.filter((x) => GRANTABLE.includes(x)))];
 
 function setupLink(token: string) {
   const host = process.env.ADMIN_HOST;
@@ -34,13 +36,15 @@ const fresh = () => {
 };
 
 /** Adds a person with no password yet, and returns the one-time link they use to choose one. */
-export async function addMember(input: { name: string; email: string; role: string }) {
+export async function addMember(input: { name: string; email: string; owner: boolean; areas: string[] }) {
   const r = memberSchema.safeParse(input);
   if (!r.success) throw new TeamError(r.error.issues[0].message);
+  const areas = cleanAreas(r.data.areas);
+  if (!r.data.owner && !areas.length) throw new TeamError("Tick at least one tab, or make them an owner.");
   const [clash] = await db().select({ id: t.adminUsers.id }).from(t.adminUsers).where(eq(t.adminUsers.email, r.data.email));
   if (clash) throw new TeamError("Someone with that email is already on the team.");
   const { token, ...hashes } = fresh();
-  await db().insert(t.adminUsers).values({ ...r.data, ...hashes });
+  await db().insert(t.adminUsers).values({ name: r.data.name, email: r.data.email, role: r.data.owner ? "owner" : "member", areas: r.data.owner ? null : areas, ...hashes });
   return setupLink(token);
 }
 
@@ -53,14 +57,20 @@ export async function resetMember(id: number) {
   return setupLink(token);
 }
 
-export async function setMemberRole(id: number, role: Role) {
-  if (!["owner", "manager", "ops"].includes(role)) throw new TeamError("Unknown role.");
+/** Sets who can open what. Owners see every tab, including Users. */
+export async function setMemberAccess(id: number, owner: boolean, areas: string[], byId: number) {
   const [u] = await db().select().from(t.adminUsers).where(eq(t.adminUsers.id, id));
   if (!u) throw new TeamError("That person isn't on the team.");
-  await db().update(t.adminUsers).set({ role, sessionVersion: u.sessionVersion + 1 }).where(eq(t.adminUsers.id, id));
+  const clean = cleanAreas(areas);
+  if (!owner && !clean.length) throw new TeamError("Tick at least one tab, or make them an owner.");
+  if (!owner && u.role === "owner" && id === byId) throw new TeamError("You can't take owner access away from yourself.");
+  const changed = owner !== (u.role === "owner") || JSON.stringify(clean.sort()) !== JSON.stringify(areasFor(u.role, u.areas).sort());
+  if (!changed) return;
+  await db().update(t.adminUsers).set({ role: owner ? "owner" : "member", areas: owner ? null : clean }).where(eq(t.adminUsers.id, id));
 }
 
-export async function setMemberDisabled(id: number, disabled: boolean) {
+export async function setMemberDisabled(id: number, disabled: boolean, byId = -1) {
+  if (disabled && id === byId) throw new TeamError("You can't turn yourself off.");
   const [u] = await db().select().from(t.adminUsers).where(eq(t.adminUsers.id, id));
   if (!u) throw new TeamError("That person isn't on the team.");
   await db().update(t.adminUsers).set({ disabled, sessionVersion: u.sessionVersion + 1 }).where(eq(t.adminUsers.id, id));

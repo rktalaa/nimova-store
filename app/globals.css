@@ -109,6 +109,12 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .adm-top{background:var(--head);color:#fff}.adm-top .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:56px}
 .adm-top a{color:#fff;text-decoration:none}.adm-top .logo{font-size:22px}.adm-top .sp{flex:1}
 .adm-top .badge{background:var(--apple);color:#111;border-radius:99px;padding:2px 10px;font-size:12px}
+.adm-tabs{background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+.adm-tabs .wrap{display:flex;gap:4px;white-space:nowrap}
+.adm-tabs a{padding:12px 12px 10px;text-decoration:none;color:var(--mute);border-bottom:2px solid transparent;font-size:15px}
+.adm-tabs a.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.adm .low{background:#fde7c7}.adm .neg{background:#f3d6d3}
+.adm input.qty{width:76px;min-height:34px;padding:4px 8px;text-align:right}
 .adm h1{font-size:30px;margin:24px 0 12px}
 .adm .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
 .adm table{width:100%;border-collapse:collapse;font-size:14px}

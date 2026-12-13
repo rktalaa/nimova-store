@@ -4,7 +4,7 @@ import { saveCountryAction } from "../content-actions";
 
 type C = { code: string; name: string; currency: string; enabled: boolean; warehouseCode: string; tatMinDays: string; tatMaxDays: string; shippingFee: string; freeShippingOver: string; codEnabled: boolean; codFee: string; sortOrder: string };
 
-export function CountryForm({ c }: { c: C | null }) {
+export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code: string; name: string; active: boolean }[] }) {
   const [res, act, pending] = useActionState(saveCountryAction, null);
   const box = (name: string, label: string, on: boolean) => (
     <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" name={name} defaultChecked={on} style={{ width: 18, minHeight: 18 }} />{label}</label>
@@ -20,7 +20,13 @@ export function CountryForm({ c }: { c: C | null }) {
         {c ? <input type="hidden" name="code" value={c.code} /> : f("code", "Country code, e.g. KW", { required: true, maxLength: 2 })}
         {f("name", "Name", { required: true })}
         {f("currency", "Currency, e.g. AED", { required: true, maxLength: 3 })}
-        {f("warehouseCode", "Ships from warehouse")}
+        <label className="sm">Ships from warehouse
+          <select name="warehouseCode" defaultValue={c?.warehouseCode ?? ""}>
+            <option value="">None yet</option>
+            {warehouses.map((w) => <option key={w.code} value={w.code}>{w.code}{w.name ? ` · ${w.name}` : ""}{w.active ? "" : " (off)"}</option>)}
+            {c?.warehouseCode && !warehouses.some((w) => w.code === c.warehouseCode) && <option value={c.warehouseCode}>{c.warehouseCode}</option>}
+          </select>
+        </label>
         {f("tatMinDays", "Delivery: earliest day", { inputMode: "numeric" })}
         {f("tatMaxDays", "Delivery: latest day", { inputMode: "numeric" })}
         {f("shippingFee", "Delivery fee", { inputMode: "decimal" })}

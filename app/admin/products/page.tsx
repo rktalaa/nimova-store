@@ -7,7 +7,7 @@ export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
 export default async function Products() {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   const [products, { currencies }] = await Promise.all([adminProducts(), catalogSetup()]);
   const main = currencies[0] ?? "AED";
   return (

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Product" };
 
 export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
-  await requireAdmin("catalog");
+  await requireAdmin("products");
   const [{ id }, sp, setup] = await Promise.all([params, searchParams, catalogSetup()]);
   const isNew = id === "new";
   const p = isNew ? null : (await adminProducts([Number(id) || 0]))[0];

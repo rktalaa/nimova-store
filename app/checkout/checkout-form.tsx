@@ -7,15 +7,17 @@ import { useCart } from "@/components/cart";
 import type { ClientCatalog } from "@/lib/catalog-for-client";
 import { totalsFor } from "@/lib/totals";
 import { arrivalWindow, money } from "@/lib/money";
+import { describeDiscount, type DiscountRule } from "@/lib/discount-math";
 
 let stripePromise: Promise<Stripe | null> | null = null;
 const getStripe = (key: string) => (stripePromise ??= loadStripe(key));
 
 export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatalog; publishableKey: string }) {
   const { lines, ready } = useCart();
-  const [method, setMethod] = useState<"stripe" | "cod">("stripe");
+  const [method, setMethod] = useState<"stripe" | "cod">(publishableKey || !catalog.country.codEnabled ? "stripe" : "cod");
+  const [rule, setRule] = useState<DiscountRule | null>(null);
   const c = catalog.country;
-  const t = totalsFor(catalog, lines, method === "cod");
+  const t = totalsFor(catalog, lines, method === "cod", rule);
 
   if (!ready) return <div className="wrap empty" />;
   if (!t.priced.length) return <div className="wrap empty"><h1>Your cart is empty</h1><Link className="btn" href="/collections/all">Continue shopping</Link></div>;
@@ -25,14 +27,16 @@ export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatal
     <aside className="box sum" style={{ alignSelf: "start" }}>
       <h3>Order</h3>
       {t.priced.map((l) => <div key={l.handle}><span>{l.quantity} × {l.title}</span><span>{money(l.price * l.quantity, c.currency)}</span></div>)}
+      {t.discount > 0 && <div><span>Discount ({rule!.code})</span><span>−{money(t.discount, c.currency)}</span></div>}
       <div><span>Delivery</span><span>{t.shipping ? money(t.shipping, c.currency) : "Free"}</span></div>
       {t.codFee > 0 && <div><span>Cash on delivery fee</span><span>{money(t.codFee, c.currency)}</span></div>}
       <div className="tot"><span>Total</span><span>{money(t.total, c.currency)}</span></div>
       <p className="date">Arrives {arrivalWindow(c.tatMinDays, c.tatMaxDays)}</p>
+      <CodeBox country={c.code} currency={c.currency} rule={rule} setRule={setRule} short={t.discountShort} />
     </aside>
   );
 
-  const form = <Form catalog={catalog} method={method} setMethod={setMethod} total={t.total} stripeOn={!!publishableKey} />;
+  const form = <Form catalog={catalog} method={method} setMethod={setMethod} total={t.total} stripeOn={!!publishableKey} discountCode={rule && !t.discountShort ? rule.code : undefined} />;
   return (
     <div className="wrap"><div className="two">
       {publishableKey && method === "stripe" ? (
@@ -46,8 +50,41 @@ export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatal
   );
 }
 
-function Form({ catalog, method, setMethod, total, stripeOn }: {
-  catalog: ClientCatalog; method: "stripe" | "cod"; setMethod: (m: "stripe" | "cod") => void; total: number; stripeOn: boolean;
+function CodeBox({ country, currency, rule, setRule, short }: {
+  country: string; currency: string; rule: DiscountRule | null; setRule: (r: DiscountRule | null) => void; short: number;
+}) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function apply() {
+    if (!code.trim()) return;
+    setBusy(true); setErr("");
+    try {
+      const res = await fetch("/api/discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, country }) });
+      const data = await res.json();
+      if (!res.ok) { setErr(data.error ?? "That code isn't valid."); return; }
+      setRule(data.rule); setCode("");
+    } catch { setErr("Couldn't check the code. Try again."); } finally { setBusy(false); }
+  }
+  if (rule) return (
+    <div style={{ display: "block", marginTop: 8 }}>
+      <p style={{ margin: 0 }}><b>{rule.code}</b> · {describeDiscount(rule, (m) => money(m, currency))} <button type="button" className="link" onClick={() => setRule(null)}>Remove</button></p>
+      {short > 0 && <p className="err" style={{ margin: "4px 0 0" }}>Add {money(short, currency)} more to use this code.</p>}
+    </div>
+  );
+  return (
+    <div style={{ display: "block", marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } }} placeholder="Discount code" aria-label="Discount code" maxLength={40} style={{ flex: 1, minWidth: 0 }} />
+        <button type="button" className="btn alt sm" onClick={apply} disabled={busy || !code.trim()}>{busy ? "…" : "Apply"}</button>
+      </div>
+      {err && <p className="err" role="alert" style={{ margin: "4px 0 0" }}>{err}</p>}
+    </div>
+  );
+}
+
+function Form({ catalog, method, setMethod, total, stripeOn, discountCode }: {
+  catalog: ClientCatalog; method: "stripe" | "cod"; setMethod: (m: "stripe" | "cod") => void; total: number; stripeOn: boolean; discountCode?: string;
 }) {
   const c = catalog.country;
   const { lines } = useCart();
@@ -72,7 +109,7 @@ function Form({ catalog, method, setMethod, total, stripeOn }: {
       const res = await fetch("/api/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          country: c.code, email: v("email"), paymentMethod: method,
+          country: c.code, email: v("email"), paymentMethod: method, discountCode,
           items: lines.map((l) => ({ handle: l.handle, quantity: l.quantity })),
           address: { firstName: v("firstName"), lastName: v("lastName"), line1: v("line1"), line2: v("line2") || undefined, city: v("city"), region: v("region") || undefined, postcode: v("postcode") || undefined, phone: v("phone") },
         }),

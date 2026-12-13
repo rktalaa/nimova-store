@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const title = (d: Record<string, unknown>) => (typeof d.title === "string" && d.title) || (Array.isArray(d.items) && Array.isArray(d.items[0]) ? String(d.items[0][0]) : "") || "Untitled";
 
 export default async function Content() {
-  await requireAdmin("catalog");
+  await requireAdmin("cms");
   const [blocks, countries] = await Promise.all([homeBlocks(), allCountries()]);
   const Op = ({ id, op, label, extra }: { id: number; op: string; label: string; extra?: React.ReactNode }) => (
     <form action={blockListAction} style={{ display: "inline" }}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} />{extra}<button className="link">{label}</button></form>

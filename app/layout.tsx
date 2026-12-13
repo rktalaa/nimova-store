@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [countries, country] = await Promise.all([listCountries(), currentCountry()]);
-  const testMode = (publishableKey() || "pk_test").startsWith("pk_test");
+  const testMode = publishableKey().startsWith("pk_test"); // only when a test key is actually in use
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`}>
       <body>

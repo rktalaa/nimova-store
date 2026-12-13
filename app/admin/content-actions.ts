@@ -30,7 +30,7 @@ function clean(type: string, d: Record<string, unknown>): Record<string, unknown
 }
 
 export async function saveBlockAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("catalog");
+  await requireAdmin("cms");
   const id = Number(form.get("id"));
   const b = await getBlock(id);
   if (!b) return "This block was deleted.";
@@ -45,7 +45,7 @@ export async function saveBlockAction(_: string | null, form: FormData): Promise
 }
 
 export async function blockListAction(form: FormData) {
-  await requireAdmin("catalog");
+  await requireAdmin("cms");
   const id = Number(form.get("id"));
   const op = String(form.get("op"));
   if (op === "up" || op === "down") await moveBlock(id, op === "up" ? -1 : 1);
@@ -68,7 +68,7 @@ const FIELD: Record<string, string> = {
 };
 
 export async function saveCountryAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("catalog");
+  await requireAdmin("serviceability");
   const f = (k: string) => String(form.get(k) ?? "").trim();
   const num = (k: string) => (f(k) === "" ? null : Number(f(k)));
   const parsed = countrySchema.safeParse({

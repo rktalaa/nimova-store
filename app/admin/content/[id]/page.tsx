@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Edit block" };
 
 export default async function EditBlock({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
-  await requireAdmin("catalog");
+  await requireAdmin("cms");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const b = await getBlock(Number(id) || 0);
   if (!b) notFound();

@@ -32,6 +32,7 @@ function frame(title: string, inner: string) {
 
 export type OrderMail = {
   number: string; firstName: string; email: string; currency: string; total: number; subtotal: number;
+  discount?: number; discountCode?: string | null;
   shipping: number; codFee: number; paymentLabel: string; eta: string; link: string;
   items: { title: string; quantity: number; unitPrice: number }[];
 };
@@ -42,7 +43,7 @@ export function orderConfirmationEmail(o: OrderMail): Mail {
   const line = (label: string, v: number) => `<tr><td style="padding:4px 0;color:#555">${label}</td><td align="right">${money(v, o.currency)}</td></tr>`;
   const html = frame(`Order ${o.number} is confirmed`, `
 <p>Hi ${esc(o.firstName)}, thanks for shopping with Nimova. We're getting your order ready.</p>
-<table width="100%" style="font-size:14px">${rows}${line("Delivery", o.shipping)}${o.codFee ? line("Cash on delivery fee", o.codFee) : ""}
+<table width="100%" style="font-size:14px">${rows}${o.discount ? `<tr><td style="padding:4px 0;color:#555">Discount${o.discountCode ? ` (${esc(o.discountCode)})` : ""}</td><td align="right">−${money(o.discount, o.currency)}</td></tr>` : ""}${line("Delivery", o.shipping)}${o.codFee ? line("Cash on delivery fee", o.codFee) : ""}
 <tr><td style="padding-top:8px;border-top:1px solid #eee;font-weight:600">Total (${esc(o.paymentLabel)})</td><td align="right" style="padding-top:8px;border-top:1px solid #eee;font-weight:600">${money(o.total, o.currency)}</td></tr></table>
 <p style="color:#555">Arrives ${esc(o.eta)}.</p>
 <p><a href="${esc(o.link)}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">View your order</a></p>`);

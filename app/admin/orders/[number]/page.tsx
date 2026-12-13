@@ -38,6 +38,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
               <thead><tr><th>Item</th><th>SKU</th><th className="num">Qty</th><th className="num">Price</th></tr></thead>
               <tbody>
                 {o.items.map((i) => <tr key={i.id}><td>{i.title}</td><td>{i.sku}</td><td className="num">{i.quantity}</td><td className="num">{money(i.unitPrice * i.quantity, o.currency)}</td></tr>)}
+                {o.discount > 0 && <tr><td colSpan={3}>Discount{o.discountCode ? ` (${o.discountCode})` : ""}</td><td className="num">−{money(o.discount, o.currency)}</td></tr>}
                 <tr><td colSpan={3}>Delivery</td><td className="num">{o.shipping ? money(o.shipping, o.currency) : "Free"}</td></tr>
                 {o.codFee > 0 && <tr><td colSpan={3}>Cash on delivery fee</td><td className="num">{money(o.codFee, o.currency)}</td></tr>}
                 <tr><td colSpan={3}><b>Total</b></td><td className="num"><b>{money(o.total, o.currency)}</b></td></tr>

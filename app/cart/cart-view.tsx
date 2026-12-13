@@ -43,6 +43,7 @@ export function CartView({ catalog }: { catalog: ClientCatalog }) {
           {c.freeShippingOver != null && subtotal < c.freeShippingOver && <p className="date" style={{ margin: "4px 0" }}>Add {money(c.freeShippingOver - subtotal, c.currency)} more for free delivery</p>}
           <div className="tot"><span>Total</span><span>{money(total, c.currency)}</span></div>
           <p className="date">Arrives {arrivalWindow(c.tatMinDays, c.tatMaxDays)}</p>
+          <p className="date" style={{ margin: "4px 0" }}>Have a discount code? Add it at checkout.</p>
           <Link className="btn" href="/checkout" style={{ width: "100%", marginTop: 8 }}>Check out</Link>
         </>) : <p className="off">We don&apos;t ship to {c.name} yet.</p>}
       </aside>

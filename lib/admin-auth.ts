@@ -7,16 +7,33 @@ import { db, t } from "@/db";
 export const ADMIN_COOKIE = "nimova_admin";
 const HOURS = 12;
 
-export type Role = "owner" | "manager" | "ops";
-export type Admin = { id: number; name: string; email: string; role: Role };
-export const ROLE_LABEL: Record<Role, string> = {
-  owner: "Owner: everything, including the team",
-  manager: "Manager: orders, products, home page, countries",
-  ops: "Operations: orders only",
+export type Role = "owner" | "member" | "manager" | "ops";
+export type Admin = { id: number; name: string; email: string; role: Role; areas: string[] };
+
+/** The admin's tabs, in the order they show. Owners see all of them; everyone else sees the ones ticked for them. */
+export const TABS = [
+  { area: "orders", label: "Orders", href: "/admin/orders" },
+  { area: "products", label: "Products", href: "/admin/products" },
+  { area: "inventory", label: "Inventory", href: "/admin/inventory" },
+  { area: "warehouses", label: "Warehouses", href: "/admin/warehouses" },
+  { area: "serviceability", label: "Serviceability", href: "/admin/serviceability" },
+  { area: "cms", label: "CMS", href: "/admin/content" },
+  { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
+  { area: "users", label: "Users", href: "/admin/users" },
+] as const;
+export type Area = (typeof TABS)[number]["area"];
+/** Tabs a non-owner can be given. Users stays with owners. */
+export const GRANTABLE = TABS.filter((x) => x.area !== "users").map((x) => x.area) as string[];
+const PRESET: Record<string, string[]> = {
+  manager: GRANTABLE,
+  ops: ["orders", "inventory"],
+  member: ["orders"],
 };
-/** Which part of the admin each role can open. */
-const AREAS: Record<string, Role[]> = { orders: ["owner", "manager", "ops"], catalog: ["owner", "manager"], team: ["owner"] };
-export const can = (a: Admin, area: string) => (AREAS[area] ?? ["owner"]).includes(a.role);
+export const areasFor = (role: string, areas: string[] | null | undefined) =>
+  role === "owner" ? TABS.map((x) => x.area as string) : (areas ?? PRESET[role] ?? []).filter((a) => GRANTABLE.includes(a));
+export const can = (a: Admin, area: Area) => a.role === "owner" || (area !== "users" && a.areas.includes(area));
+/** First tab this person can open, for sending them somewhere useful. */
+export const homeFor = (a: Admin) => TABS.find((x) => can(a, x.area))?.href ?? "/admin/login";
 
 /** ADMIN_PASSWORD is the owner's master key: it signs in as owner with no email, so the first person can set up the team. */
 export function adminPassword() {
@@ -75,21 +92,24 @@ export async function currentAdmin(): Promise<Admin | null> {
   if (uid === 0) {
     const master = adminPassword();
     if (!master || !same(sig, sign(0, exp, sha(master)))) return null;
-    return { id: 0, name: "Owner", email: "", role: "owner" };
+    return { id: 0, name: "Owner", email: "", role: "owner", areas: areasFor("owner", null) };
   }
   const [u] = await db().select().from(t.adminUsers).where(eq(t.adminUsers.id, uid));
   if (!u || u.disabled || !same(sig, sign(u.id, exp, String(u.sessionVersion)))) return null;
-  return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+  return { id: u.id, name: u.name, email: u.email, role: u.role as Role, areas: areasFor(u.role, u.areas) };
 }
 
 export async function isAdmin() {
   return !!(await currentAdmin());
 }
 
-/** Sends people who aren't signed in to the sign-in page, and people without access back to orders. */
-export async function requireAdmin(area: string = "orders"): Promise<Admin> {
+/** Sends people who aren't signed in to the sign-in page, and people without access to a tab they can open. */
+export async function requireAdmin(area: Area = "orders"): Promise<Admin> {
   const a = await currentAdmin();
   if (!a) redirect("/admin/login");
-  if (!can(a, area)) redirect("/admin/orders?denied=1");
+  if (!can(a, area)) {
+    const home = homeFor(a);
+    redirect(home === "/admin/login" ? "/admin/login?noaccess=1" : `${home}?denied=1`);
+  }
   return a;
 }
