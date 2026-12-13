@@ -213,6 +213,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .adm .chips{gap:6px;margin-bottom:14px}
 .adm .chips a{background:#fff;padding:6px 12px;font-size:13px;border-color:var(--line);display:inline-flex;gap:6px;align-items:center}
 .adm .chips a:hover{border-color:#bdb9b1}
+.adm .chips a.on,.adm .chips a.on:hover{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
 .adm .chips a i{font-style:normal;background:var(--soft);border-radius:99px;padding:0 7px;font-size:12px;color:var(--mute)}
 .adm .chips a.on i{background:rgba(255,255,255,.18);color:#fff}
 .adm-search{display:flex;gap:8px;margin-bottom:16px;max-width:460px}.adm-search input{flex:1}
