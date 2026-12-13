@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
-import { CartLink, CountryPicker, NewsletterForm } from "@/components/header-bits";
+import { BottomNav, CartLink, CountryPicker, MobileMenu, NewsletterForm, SearchBox } from "@/components/header-bits";
+import { money } from "@/lib/money";
 import { Chrome } from "@/components/chrome";
 import { currentCountry, listCountries } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe";
@@ -18,9 +19,24 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+const NAV = [
+  { href: "/", label: "Home" },
+  { href: "/collections/all", label: "Shop" },
+  { href: "/blogs/news", label: "Blogs" },
+  { href: "/pages/contact", label: "Contact" },
+  { href: "/pages/about-us", label: "About Us" },
+];
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [countries, country] = await Promise.all([listCountries(), currentCountry()]);
   const testMode = publishableKey().startsWith("pk_test"); // only when a test key is actually in use
+  const picker = countries.map((c) => ({ code: c.code, currency: c.currency, name: c.name }));
+  // Trust line under the header, built only from the shopper's country settings.
+  const perks = country.enabled ? [
+    country.freeShippingOver != null ? `Free delivery over ${money(country.freeShippingOver, country.currency)}` : "",
+    `Delivered in ${country.tatMinDays === country.tatMaxDays ? country.tatMinDays : `${country.tatMinDays} to ${country.tatMaxDays}`} days`,
+    country.codEnabled ? "Cash on delivery" : "",
+  ].filter(Boolean) : [];
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`}>
       <body>
@@ -30,23 +46,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {testMode && <div className="note">Test store. Payments run in Stripe test mode, so no real money moves.</div>}
           <header className="site-header">
             <div className="wrap">
+              <MobileMenu links={NAV}>
+                <CountryPicker current={country.code} options={picker} />
+              </MobileMenu>
               <Link className="logo" href="/">nimova</Link>
               <nav className="site-nav" aria-label="Main">
-                <Link href="/">Home</Link>
-                <Link href="/collections/all">Shop</Link>
-                <Link href="/blogs/news">Blogs</Link>
-                <Link href="/pages/contact">Contact</Link>
-                <Link href="/pages/about-us">About Us</Link>
+                {NAV.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
               </nav>
+              <SearchBox className="search-top" />
               <div className="tools">
-                <CountryPicker current={country.code} options={countries.map((c) => ({ code: c.code, currency: c.currency, name: c.name }))} />
-                <Link className="icon" href="/account" aria-label="Account">
+                <CountryPicker current={country.code} options={picker} />
+                <Link className="icon acct" href="/account" aria-label="Account">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
                 </Link>
                 <CartLink />
               </div>
             </div>
+            <div className="wrap search-row"><SearchBox /></div>
           </header>
+          {perks.length > 0 && <div className="perks"><div className="wrap">{perks.map((x) => <span key={x}>{x}</span>)}</div></div>}
             </>}
             bottom={
           <footer className="site-footer">
@@ -90,6 +108,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </footer>
             }
+            tabbar={<BottomNav />}
           >{children}</Chrome>
         </CartProvider>
       </body>

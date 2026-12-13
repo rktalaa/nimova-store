@@ -1,28 +1,106 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { useCart } from "./cart";
+
+const flag = (code: string) => code.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+
+const CartIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 8h14l-1 13H6z" /><path d="M9 8a3 3 0 0 1 6 0" /></svg>;
 
 export function CartLink() {
   const { count } = useCart();
   return (
     <Link className="icon" href="/cart" aria-label={`Cart, ${count} items`}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 8h14l-1 13H6z" /><path d="M9 8a3 3 0 0 1 6 0" /></svg>
+      <CartIcon />
       {count > 0 && <span className="count">{count}</span>}
     </Link>
   );
 }
 
+/** Flag and currency in a pill; the native list underneath works well on phones. */
 export function CountryPicker({ current, options }: { current: string; options: { code: string; currency: string; name: string }[] }) {
   const router = useRouter();
+  const [code, setCode] = useState(current);
+  useEffect(() => setCode(current), [current]);
+  const now = options.find((o) => o.code === code) ?? options[0];
   return (
-    <select aria-label="Country and currency" defaultValue={current} onChange={async (e) => {
-      await fetch("/api/country", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ country: e.target.value }) });
-      router.refresh();
-    }}>
-      {options.map((o) => <option key={o.code} value={o.code}>{o.code} · {o.currency}</option>)}
-    </select>
+    <label className="cpick">
+      <span aria-hidden><span className="flag">{flag(now?.code ?? "AE")}</span>{now?.currency}</span>
+      <select aria-label="Country and currency" value={code} onChange={async (e) => {
+        setCode(e.target.value);
+        await fetch("/api/country", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ country: e.target.value }) });
+        router.refresh();
+      }}>
+        {options.map((o) => <option key={o.code} value={o.code}>{flag(o.code)} {o.name} · {o.currency}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function SearchInner({ className }: { className?: string }) {
+  const q = useSearchParams()?.get("q") ?? "";
+  const onSearch = usePathname() === "/search";
+  return (
+    <form className={`search ${className ?? ""}`} action="/search" role="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input type="search" name="q" defaultValue={onSearch ? q : ""} key={onSearch ? q : "x"} placeholder="Search bowls, spoons, cups…" aria-label="Search the store" enterKeyHint="search" autoComplete="off" />
+    </form>
+  );
+}
+
+export function SearchBox({ className }: { className?: string }) {
+  return <Suspense fallback={<form className={`search ${className ?? ""}`} action="/search" role="search"><input type="search" name="q" placeholder="Search bowls, spoons, cups…" aria-label="Search the store" /></form>}><SearchInner className={className} /></Suspense>;
+}
+
+/** The menu button and slide-in menu on phones. */
+export function MobileMenu({ links, children }: { links: { href: string; label: string }[]; children?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", esc);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", esc); document.body.style.overflow = ""; };
+  }, [open]);
+  return (
+    <>
+      <button type="button" className="icon burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <div className={open ? "drawer open" : "drawer"} aria-hidden={!open}>
+        <div className="drawer-bg" onClick={() => setOpen(false)} />
+        <nav className="drawer-panel" aria-label="Menu">
+          <div className="drawer-top"><span className="logo">nimova</span>
+            <button type="button" className="icon" aria-label="Close menu" onClick={() => setOpen(false)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          {links.map((l) => <Link key={l.href} href={l.href} className={path === l.href ? "on" : ""} tabIndex={open ? 0 : -1}>{l.label}</Link>)}
+          <Link href="/account" tabIndex={open ? 0 : -1}>My account</Link>
+          {children && <div className="drawer-foot">{children}</div>}
+        </nav>
+      </div>
+    </>
+  );
+}
+
+/** App-style tab bar on phones, left off the pages that have their own bottom bar. */
+export function BottomNav() {
+  const path = usePathname() ?? "/";
+  const { count } = useCart();
+  if (path.startsWith("/products/") || path.startsWith("/checkout") || path.startsWith("/cart")) return null;
+  const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "on" : "";
+  return (
+    <nav className="tabbar" aria-label="Quick links">
+      <Link href="/" className={on("/")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /></svg>Home</Link>
+      <Link href="/collections/all" className={on("/collections")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>Shop</Link>
+      <Link href="/search" className={on("/search")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Search</Link>
+      <Link href="/cart" className={on("/cart")}><span className="tb-ic"><CartIcon />{count > 0 && <span className="count">{count}</span>}</span>Cart</Link>
+      <Link href="/account" className={on("/account")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>Account</Link>
+    </nav>
   );
 }
 

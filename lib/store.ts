@@ -10,6 +10,7 @@ export type Country = typeof t.countries.$inferSelect;
 export type ProductView = typeof t.products.$inferSelect & {
   images: { url: string; alt: string | null }[];
   price: number | null; // minor units in the shopper's currency, null if not sold there
+  compareAt: number | null; // the old price, shown struck through when higher than price
 };
 
 /** Countries for the storefront. codEnabled here is what shoppers get: a country set to
@@ -42,6 +43,7 @@ export async function listProducts(country: Country, handles?: string[]): Promis
     ...p,
     images: images.filter((i) => i.productId === p.id).map(({ url, alt }) => ({ url, alt })),
     price: prices.find((x) => x.productId === p.id)?.amount ?? null,
+    compareAt: prices.find((x) => x.productId === p.id)?.compareAt ?? null,
   }));
   return handles?.length ? handles.map((h) => views.find((v) => v.handle === h)).filter((v): v is ProductView => !!v) : views;
 }

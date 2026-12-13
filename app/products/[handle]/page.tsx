@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AddToCart, Gallery } from "@/components/add-to-cart";
 import { ProductCard } from "@/components/product-card";
+import { Price } from "@/components/price";
 import { NotShipping } from "@/components/not-shipping";
 import { arrivalWindow, money } from "@/lib/money";
 import { currentCountry, getProduct, listProducts } from "@/lib/store";
@@ -61,13 +62,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <RatingLine s={summary} />
           {sellable ? (
             <>
-              <p className="price" style={{ fontSize: 24, margin: 0 }}>{money(p.price!, country.currency)}</p>
+              <p style={{ margin: "4px 0 0" }}><Price amount={p.price!} was={p.compareAt} currency={country.currency} size="lg" /></p>
               <div className="ship">
                 <span>Delivery to <b>{country.name}</b>: arrives <b>{arrivalWindow(country.tatMinDays, country.tatMaxDays)}</b></span>
                 {country.freeShippingOver != null && <span>Free delivery over {money(country.freeShippingOver, country.currency)}, otherwise {money(country.shippingFee, country.currency)}</span>}
                 <span>{stripeReady() ? (country.codEnabled ? "Pay by card, Apple Pay, Google Pay or cash on delivery" : "Pay by card, Apple Pay or Google Pay") : country.codEnabled ? "Pay with cash on delivery" : "Payments open soon"}</span>
               </div>
-              <AddToCart handle={p.handle} />
+              <AddToCart handle={p.handle} price={<Price amount={p.price!} was={p.compareAt} currency={country.currency} size="sm" />} />
             </>
           ) : <NotShipping country={country} />}
           <div className="desc" style={{ marginTop: 24 }}>
@@ -83,7 +84,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       {others.length > 0 && (
         <section className="band" style={{ paddingTop: 0 }}>
           <h2>Pairs well with</h2>
-          <div className="grid">{others.map((x) => <ProductCard key={x.id} p={x} currency={country.currency} />)}</div>
+          <div className="grid rail-m">{others.map((x) => <ProductCard key={x.id} p={x} currency={country.currency} />)}</div>
         </section>
       )}
     </div>

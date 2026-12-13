@@ -29,6 +29,15 @@ export function BlockForm(props: P) {
           <ImageAdd folder="banners" label={s(d.image) ? "Replace the picture" : "Picture"} onAdd={(url) => set("image", url)} />
           {!uploads && <span className="date">File upload turns on once a Blob store is connected in Vercel; links work now.</span>}
         </div>
+        <div className="w" style={{ display: "grid", gap: 8, padding: 12, border: "1px dashed var(--line)", borderRadius: 10 }}>
+          <b style={{ fontSize: 14 }}>Phone picture (optional)</b>
+          <span className="date" style={{ marginTop: -4 }}>Phones show the picture above unless you add one here. A tall picture works best on phones, about 4:5 (for example 1080 × 1350).</span>
+          {s(d.mobileImage) && <img src={s(d.mobileImage)} alt="" style={{ width: 160, aspectRatio: "4/5", objectFit: "cover", borderRadius: 8 }} />}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <ImageAdd folder="banners" label={s(d.mobileImage) ? "Replace the phone picture" : "Add a phone picture"} onAdd={(url) => set("mobileImage", url)} />
+            {s(d.mobileImage) && <button type="button" className="btn alt sm" onClick={() => set("mobileImage", "")}>Use the main picture on phones</button>}
+          </div>
+        </div>
         {field("title", "Headline")}
         {field("text", "Text", 3)}
         {field("ctaLabel", "Button text")}

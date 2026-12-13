@@ -7,6 +7,12 @@ import { PostDate } from "./post-date";
 
 type Block = { id: number; type: string; data: Record<string, unknown> };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
+/** The block's picture, swapped for its phone picture on small screens when one is uploaded. */
+function Pic({ d, lazy }: { d: Record<string, unknown>; lazy?: boolean }) {
+  const img = <img src={s(d.image) || s(d.mobileImage)} alt="" loading={lazy ? "lazy" : undefined} />;
+  if (!s(d.mobileImage)) return img;
+  return <picture><source media="(max-width: 760px)" srcSet={s(d.mobileImage)} />{img}</picture>;
+}
 const SOON_COLOURS = ["#e8f0c4", "#f5e3d7", "#dcefdc", "#fbe7c9", "#e4ecf3", "#efe3f0"];
 
 /** Draws the blocks that make up the home page. Each type matches a form in the Atlas Store section. */
@@ -19,8 +25,8 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
   switch (b.type) {
     case "hero":
       return (
-        <div className="hero">
-          <img src={s(d.image)} alt="" />
+        <div className={s(d.mobileImage) ? "hero has-m" : "hero"}>
+          <Pic d={d} />
           <div className="txt"><div className="wrap">
             <h1>{s(d.title)}</h1><p>{s(d.text)}</p>
             {s(d.ctaHref) && <Link className="btn mint" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
@@ -39,7 +45,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
     case "banner":
       return (
         <div className={`split ${s(d.tone)} ${d.flip ? "flip" : ""}`}>
-          <img src={s(d.image)} alt="" loading="lazy" />
+          <Pic d={d} lazy />
           <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p>
             {s(d.ctaHref) && <Link className="btn" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}</div>
         </div>

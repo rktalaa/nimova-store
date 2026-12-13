@@ -27,7 +27,7 @@ export default async function Content() {
               return (
                 <tr key={b.id} style={b.enabled ? undefined : { opacity: 0.55 }}>
                   <td style={{ width: 70 }}>{img && <img src={img} alt="" width={64} height={40} style={{ objectFit: "cover", borderRadius: 4 }} />}</td>
-                  <td><Link href={`/admin/content/${b.id}`}><b>{title(b.data)}</b></Link><br /><span className="date">{BLOCK_TYPES[b.type]?.label ?? b.type}</span></td>
+                  <td><Link href={`/admin/content/${b.id}`}><b>{title(b.data)}</b></Link><br /><span className="date">{BLOCK_TYPES[b.type]?.label ?? b.type}{typeof b.data.mobileImage === "string" && b.data.mobileImage ? " · has a phone picture" : ""}</span></td>
                   <td>{b.country ?? "All countries"}</td>
                   <td>{b.enabled ? "Shown" : "Hidden"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
