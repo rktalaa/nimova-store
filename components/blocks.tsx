@@ -13,6 +13,14 @@ function Pic({ d, lazy }: { d: Record<string, unknown>; lazy?: boolean }) {
   if (!s(d.mobileImage)) return img;
   return <picture><source media="(max-width: 760px)" srcSet={s(d.mobileImage)} />{img}</picture>;
 }
+const ic = (d: string) => <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+/** Simple line icons for the values row, used in turn. */
+const VALUE_ICONS = [
+  ic("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"),
+  ic("M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4"),
+  ic("M12 3l2.2 5.4L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.6L12 3z"),
+  ic("M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0zM8 12h8M12 8v8"),
+];
 const SOON_COLOURS = ["#e8f0c4", "#f5e3d7", "#dcefdc", "#fbe7c9", "#e4ecf3", "#efe3f0"];
 
 /** Draws the blocks that make up the home page. Each type matches a form in the Atlas Store section. */
@@ -37,7 +45,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       const list = await listProducts(country, Array.isArray(d.handles) ? (d.handles as string[]) : undefined);
       return (
         <section className="band"><div className="wrap">
-          <div className="row"><h2>{s(d.title)}</h2><Link href="/collections/all">View all</Link></div>
+          <div className="row"><h2>{s(d.title)}</h2><Link className="more" href="/collections/all">View all <span aria-hidden>→</span></Link></div>
           <div className="rail">{list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} />)}</div>
         </div></section>
       );
@@ -53,7 +61,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
     case "values":
       return (
         <section className="band"><div className="wrap values">
-          {(d.items as [string, string][] ?? []).map(([h, x]) => <div key={h}><h3>{h}</h3><p style={{ color: "var(--mute)", margin: 0 }}>{x}</p></div>)}
+          {(d.items as [string, string][] ?? []).map(([h, x], i) => <div key={h} className="value"><span className="value-ic" aria-hidden>{VALUE_ICONS[i % VALUE_ICONS.length]}</span><h3>{h}</h3><p>{x}</p></div>)}
         </div></section>
       );
     case "journal": {
@@ -63,7 +71,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       const [first, ...rest] = posts;
       return (
         <section className="band" style={{ background: "var(--soft)" }}><div className="wrap">
-          <div className="row"><h2>{s(d.title)}</h2><Link href={`/blogs/${blog}`}>Explore full reading list</Link></div>
+          <div className="row"><h2>{s(d.title)}</h2><Link className="more" href={`/blogs/${blog}`}>Read the journal <span aria-hidden>→</span></Link></div>
           <div className="journal">
             <Link className="feat" href={`/blogs/${blog}/${first.handle}`}>
               {first.coverUrl && <img src={first.coverUrl} alt="" />}

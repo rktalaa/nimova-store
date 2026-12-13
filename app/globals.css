@@ -483,3 +483,32 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .search-page .search-big .search{height:50px;border:1px solid var(--line);max-width:640px}
 .search-h{font-size:clamp(24px,3vw,32px);margin:22px 0 18px}
 @media(max-width:920px){.search-page .search-big{display:none}}
+
+/* ---- Round two: cleaner cards, values row, product page ---- */
+.card .ph{background:var(--soft);transition:box-shadow .25s,transform .25s}
+.card .ph img{mix-blend-mode:multiply}
+@media(prefers-color-scheme:dark){.card .ph,.pdp .ph,.thumbs button{background:#f4f1ec}}
+@media(hover:hover){.card:hover .ph{box-shadow:0 10px 24px rgba(20,20,20,.08);transform:translateY(-2px)}}
+.card h3{font-size:16px}
+.more{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap}
+.more:hover{border-color:var(--ink)}
+.more span{transition:transform .2s}.more:hover span{transform:translateX(3px)}
+.values{gap:16px}
+.value{background:var(--soft);border-radius:16px;padding:28px 22px;display:grid;justify-items:center;gap:6px}
+.value h3{font-size:22px;margin:6px 0 0}
+.value p{color:var(--mute);margin:0;max-width:30ch}
+.value-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--mint) 55%,transparent);color:var(--green)}
+.crumbs{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);padding-top:18px;white-space:nowrap;overflow:hidden}
+.crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
+.crumbs [aria-current]{overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.pdp{padding-top:18px}
+.ship{background:var(--soft);border:0;gap:10px;padding:16px 18px}
+.ship>span{display:flex;gap:10px;align-items:flex-start}
+.ship i{flex:none;display:grid;color:var(--green);margin-top:1px}
+.thumbs{scrollbar-width:none}.thumbs::-webkit-scrollbar{display:none}
+.thumbs button{border-radius:10px;background:var(--soft)}.thumbs button img{mix-blend-mode:multiply}
+.gal>img{mix-blend-mode:multiply}
+.pdp .ph{background:var(--soft)}
+@media(min-width:821px){.pdp>:first-child{position:sticky;top:96px;align-self:start}}
+@media(max-width:820px){.crumbs{display:none}}
+@media(max-width:600px){.value{padding:22px 18px}.values{gap:12px}.more{font-size:14px;padding:6px 12px}}
