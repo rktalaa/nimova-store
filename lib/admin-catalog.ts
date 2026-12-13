@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, t } from "@/db";
 import { parseCsv, toCsv } from "./csv";
 import { minorPerUnit, toMinor } from "./money";
-import { copyImage, okImageUrl } from "./upload";
+import { copyImage, okImageUrl, okVideoUrl } from "./upload";
 import { listWarehouses, setOnHand } from "./admin-stock";
 
 export class CatalogError extends Error {}
@@ -60,6 +60,7 @@ export const productSchema = z.object({
   images: z.array(z.object({ url: z.string().max(1000).refine(okImageUrl, "Image links must start with https:// or /."), alt: z.string().max(200).nullable() })).max(20),
   prices: z.record(z.string().regex(/^[A-Z]{3}$/), z.object({ amount: z.number().int().min(0), compareAt: z.number().int().min(0).nullable() })),
   stock: z.record(z.string().min(1).max(40), z.number().int().min(0).max(10000000)).optional(),
+  videos: z.array(z.string().max(1000).refine(okVideoUrl, "Videos must be an https link to an MP4, WebM or MOV file, or a YouTube or Vimeo page.")).max(10).optional(),
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
@@ -71,6 +72,7 @@ export async function saveProduct(raw: ProductInput, stockReason = "Product edit
   const fields = {
     handle: p.handle, sku: p.sku, title: p.title, productType: p.productType, ageFrom: p.ageFrom, status: p.status, sortOrder: p.sortOrder,
     lead: p.lead, points: p.points, body: p.body, weightGrams: p.weightGrams, tags: p.tags,
+    ...(p.videos ? { videos: p.videos } : {}), // left alone when not given (CSV import)
   };
   const clash = await db().select({ id: t.products.id, handle: t.products.handle, sku: t.products.sku }).from(t.products)
     .where(inArray(t.products.handle, [p.handle]));

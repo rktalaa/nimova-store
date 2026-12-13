@@ -26,7 +26,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       {!grid.warehouses.length ? (
         <div className="panel"><p style={{ margin: 0 }}>No warehouses in use yet. {can(me, "warehouses") ? <Link href="/admin/warehouses">Add one in Warehouses</Link> : "Ask the owner to add one in Warehouses"}.</p></div>
       ) : (
-        <CountsForm warehouses={grid.warehouses} low={LOW} rows={rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, status: r.status, cells: r.cells }))} />
+        <CountsForm warehouses={grid.warehouses} names={grid.names} low={LOW} rows={rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, status: r.status, cells: r.cells }))} />
       )}
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Recent stock changes</h3>

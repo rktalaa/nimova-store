@@ -1,4 +1,5 @@
 "use server";
+import { saveRoutes } from "@/lib/routes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -58,13 +59,12 @@ export async function blockListAction(form: FormData) {
 
 const countrySchema = z.object({
   code: z.string().regex(/^[A-Z]{2}$/), name: z.string().min(1).max(80), currency: z.string().regex(/^[A-Z]{3}$/),
-  enabled: z.boolean(), warehouseCode: z.string().max(40).nullable(), tatMinDays: z.number().int().min(0).max(90), tatMaxDays: z.number().int().min(0).max(90),
+  enabled: z.boolean(),
   shippingFee: z.number().min(0), freeShippingOver: z.number().min(0).nullable(), codEnabled: z.boolean(), codFee: z.number().min(0), sortOrder: z.number().int(),
 });
 
 const FIELD: Record<string, string> = {
-  code: "country code", name: "name", currency: "currency", warehouseCode: "warehouse", tatMinDays: "earliest delivery day", tatMaxDays: "latest delivery day",
-  shippingFee: "delivery fee", freeShippingOver: "free delivery amount", codFee: "cash on delivery fee", sortOrder: "order in the list",
+  code: "country code", name: "name", currency: "currency", shippingFee: "delivery fee", freeShippingOver: "free delivery amount", codFee: "cash on delivery fee", sortOrder: "order in the list",
 };
 
 export async function saveCountryAction(_: string | null, form: FormData): Promise<string | null> {
@@ -73,7 +73,6 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
   const num = (k: string) => (f(k) === "" ? null : Number(f(k)));
   const parsed = countrySchema.safeParse({
     code: f("code").toUpperCase(), name: f("name"), currency: f("currency").toUpperCase(), enabled: form.get("enabled") === "on",
-    warehouseCode: f("warehouseCode") || null, tatMinDays: num("tatMinDays") ?? 0, tatMaxDays: num("tatMaxDays") ?? 0,
     shippingFee: num("shippingFee") ?? 0, freeShippingOver: num("freeShippingOver"), codEnabled: form.get("codEnabled") === "on",
     codFee: num("codFee") ?? 0, sortOrder: num("sortOrder") ?? 0,
   });
@@ -82,15 +81,28 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
     return `Check ${f("code") || "the country"}: ${fields.join(", ")}. Codes are 2 letters (country) and 3 letters (currency), days are whole numbers up to 90, and fees can't be negative.`;
   }
   const c = parsed.data;
-  if (c.tatMaxDays < c.tatMinDays) return `${c.code}: the latest delivery day can't be before the earliest.`;
+  // Warehouses for this country, in the order they're tried. Rows with no warehouse picked are skipped.
+  const whs = form.getAll("r_wh").map((v) => String(v).trim().toUpperCase().slice(0, 40));
+  const mins = form.getAll("r_min").map((v) => String(v).trim()), maxs = form.getAll("r_max").map((v) => String(v).trim());
+  const routes: { warehouseCode: string; tatMinDays: number; tatMaxDays: number }[] = [];
+  for (let i = 0; i < whs.length; i++) {
+    if (!whs[i]) continue;
+    const lo = Number(mins[i] || 0), hi = Number(maxs[i] || 0);
+    if (![lo, hi].every((n) => Number.isInteger(n) && n >= 0 && n <= 90)) return `${c.code}, ${whs[i]}: delivery days are whole numbers from 0 to 90.`;
+    if (hi < lo) return `${c.code}, ${whs[i]}: the latest delivery day can't be before the earliest.`;
+    if (routes.some((r) => r.warehouseCode === whs[i])) return `${c.code}: ${whs[i]} is listed twice.`;
+    routes.push({ warehouseCode: whs[i], tatMinDays: lo, tatMaxDays: hi });
+  }
+  if (c.enabled && !routes.length) return `${c.code}: pick at least one warehouse to ship from, or turn off selling here.`;
   const row = {
-    name: c.name, currency: c.currency, enabled: c.enabled, warehouseCode: c.warehouseCode, tatMinDays: c.tatMinDays, tatMaxDays: c.tatMaxDays,
+    name: c.name, currency: c.currency, enabled: c.enabled,
     shippingFee: toMinor(c.shippingFee, c.currency), freeShippingOver: c.freeShippingOver == null ? null : toMinor(c.freeShippingOver, c.currency),
     codEnabled: c.codEnabled, codFee: toMinor(c.codFee, c.currency), sortOrder: c.sortOrder,
   };
   const [had] = await db().select({ code: t.countries.code }).from(t.countries).where(eq(t.countries.code, c.code));
   if (had) await db().update(t.countries).set(row).where(eq(t.countries.code, c.code));
   else await db().insert(t.countries).values({ code: c.code, ...row });
+  await saveRoutes(c.code, routes);
   revalidatePath("/", "layout");
   return "saved";
 }

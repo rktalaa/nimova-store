@@ -5,13 +5,13 @@ import { saveCountsAction } from "../stock-actions";
 type Cell = { onHand: number; held: number; free: number };
 type Row = { id: number; title: string; sku: string; status: string; cells: Record<string, Cell> };
 
-export function CountsForm({ rows, warehouses, low }: { rows: Row[]; warehouses: string[]; low: number }) {
+export function CountsForm({ rows, warehouses, names, low }: { rows: Row[]; warehouses: string[]; names: Record<string, string>; low: number }) {
   const [res, act, pending] = useActionState(saveCountsAction, null);
   const n = res?.startsWith("saved:") ? Number(res.slice(6)) : null;
   return (
     <form action={act} className="panel" style={{ overflowX: "auto" }}>
       <table>
-        <thead><tr><th>Product</th>{warehouses.map((w) => <th key={w} className="num">{w}<br /><span className="date">on hand · held · free</span></th>)}</tr></thead>
+        <thead><tr><th>Product</th>{warehouses.map((w) => <th key={w} className="num">{w}{names[w] ? <><br /><span style={{ fontWeight: 400 }}>{names[w]}</span></> : null}<br /><span className="date">on hand · held · free</span></th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>

@@ -16,6 +16,7 @@ const payloadSchema = z.object({
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
   prices: z.record(z.string(), z.object({ amount: z.string(), compareAt: z.string() })),
   stock: z.record(z.string(), z.string()).optional(),
+  videos: z.array(z.string()).max(10).default([]),
 });
 
 const n = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
@@ -42,6 +43,7 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
       weightGrams: n(p.weightGrams) == null ? null : Math.round(n(p.weightGrams)!),
       images: p.images.filter((i) => i.url.trim()).map((i) => ({ url: i.url.trim(), alt: orNull(i.alt) })),
       prices,
+      videos: p.videos.map((v) => v.trim()).filter(Boolean),
     });
     id = saved.id;
   } catch (e) {

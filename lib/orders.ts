@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
 import type { Address, OrderStatus } from "@/db/schema";
+import { pickRoute } from "./routes";
 import { listCountries } from "./store";
 import { arrivalWindow, money } from "./money";
 import { applyDiscount } from "./discount-math";
@@ -64,6 +65,7 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   const total = after + shipping + codFee;
   // Cash orders count the use now; card orders count it once paid (markPaid).
   if (discountCode && input.paymentMethod === "cod" && !(await redeemDiscount(discountCode))) throw new CheckoutError(`Code ${discountCode} has just been fully used.`);
+  const route = await pickRoute(country, lines);
   const token = randomBytes(18).toString("base64url");
   const address: Address = { ...input.address, country: country.code };
 
@@ -78,9 +80,9 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
     paymentMethod: input.paymentMethod,
     paymentStatus: input.paymentMethod === "cod" ? "cod_due" : "pending",
     status: input.paymentMethod === "cod" ? "placed" : "pending_payment",
-    warehouseCode: country.warehouseCode,
-    tatMinDays: country.tatMinDays,
-    tatMaxDays: country.tatMaxDays,
+    warehouseCode: route?.warehouseCode ?? country.warehouseCode,
+    tatMinDays: route?.tatMinDays ?? country.tatMinDays,
+    tatMaxDays: route?.tatMaxDays ?? country.tatMaxDays,
     shippingAddress: address,
   }).returning();
 

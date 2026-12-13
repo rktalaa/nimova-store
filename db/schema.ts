@@ -32,6 +32,7 @@ export const products = pgTable("products", {
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
   status: text("status").notNull().default("active"), // active | draft | archived
   sortOrder: integer("sort_order").notNull().default(0),
+  videos: jsonb("videos").$type<string[]>().notNull().default([]), // mp4 links or YouTube/Vimeo pages, shown after the images
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -62,6 +63,18 @@ export const warehouses = pgTable("warehouses", {
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Which warehouses ship to a country, with delivery days for that pair. Orders go to the first warehouse
+ * (lowest priority number) that has every item free to sell, else to the first one.
+ */
+export const shipRoutes = pgTable("ship_routes", {
+  country: text("country").notNull(),
+  warehouseCode: text("warehouse_code").notNull(),
+  tatMinDays: integer("tat_min_days").notNull().default(1),
+  tatMaxDays: integer("tat_max_days").notNull().default(3),
+  priority: integer("priority").notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.country, t.warehouseCode] })]);
 
 /** Every change to stock on hand, so counts can be traced. */
 export const stockMoves = pgTable("stock_moves", {

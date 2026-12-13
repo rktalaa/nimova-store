@@ -8,10 +8,11 @@ function LinkBox({ res, who }: { res: TeamResult; who?: string }) {
   if (!res) return null;
   if (res.error) return <p className="err">{res.error}</p>;
   if (res.saved) return <p style={{ color: "var(--green)", margin: "6px 0 0" }}>Saved</p>;
+  if (res.emailedTo) return <p style={{ color: "var(--green)", margin: "8px 0 0" }}>Emailed a setup link to {res.emailedTo}. It works once, for 72 hours.</p>;
   if (!res.link) return null;
   return (
     <div className="off" style={{ margin: "12px 0 0" }}>
-      <p style={{ marginTop: 0 }}>Send this setup link to {who ?? "them"}. It works once, for 72 hours, and won&apos;t be shown again.</p>
+      <p style={{ marginTop: 0 }}>Email isn&apos;t set up for the store yet, so send this setup link to {who ?? "them"} yourself. It works once, for 72 hours, and won&apos;t be shown again.</p>
       <input readOnly value={res.link} onFocus={(e) => e.currentTarget.select()} style={{ width: "100%" }} />
     </div>
   );
@@ -49,7 +50,7 @@ export function AddMember({ tabs }: { tabs: Tab[] }) {
       </div>
       <p className="date" style={{ margin: "0 0 6px" }}>Tabs they can open</p>
       <Access tabs={tabs} owner={false} areas={["orders"]} />
-      <button className="btn sm" style={{ marginTop: 12 }} disabled={pending}>{pending ? "Adding…" : "Add and get setup link"}</button>
+      <button className="btn sm" style={{ marginTop: 12 }} disabled={pending}>{pending ? "Adding…" : "Add and email an invite"}</button>
       <LinkBox res={res} who={res?.who} />
     </form>
   );
@@ -74,11 +75,19 @@ export function MemberRow({ p, tabs, self }: { p: P; tabs: Tab[]; self: boolean 
       <td>{p.status}</td>
       <td>{p.last}</td>
       <td style={{ minWidth: 200 }}>
-        <form action={act2} style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <input type="hidden" name="id" value={p.id} />
-          <button className="link" name="action" value="reset" disabled={pending2}>New setup link</button>
-          {!self && <button className="link" name="action" value={p.disabled ? "enable" : "disable"} disabled={pending2}>{p.disabled ? "Turn on" : "Turn off"}</button>}
-        </form>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {/* One form per button, each with its own hidden action, so the right one is always sent */}
+          <form action={act2}>
+            <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="reset" />
+            <button className="link" disabled={pending2}>{p.status === "Waiting for setup" ? "Resend invite" : "Email a new setup link"}</button>
+          </form>
+          {!self && (
+            <form action={act2}>
+              <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value={p.disabled ? "enable" : "disable"} />
+              <button className="link" disabled={pending2}>{p.disabled ? "Turn on" : "Turn off"}</button>
+            </form>
+          )}
+        </div>
         <LinkBox res={res2} who={p.name} />
       </td>
     </tr>

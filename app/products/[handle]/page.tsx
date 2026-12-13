@@ -22,7 +22,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <div className="wrap">
       <div className="pdp">
-        <Gallery images={p.images} title={p.title} />
+        <Gallery images={p.images} videos={p.videos} title={p.title} />
         <div>
           {p.ageFrom && <span className="tag">{p.ageFrom}</span>}{p.productType && <span className="tag">{p.productType}</span>}
           <h1 style={{ fontSize: "clamp(30px,3.6vw,42px)", marginTop: 12 }}>{p.title}</h1>

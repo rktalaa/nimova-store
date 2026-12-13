@@ -49,3 +49,20 @@ export function OrderActions({ number, next, cashDue, paidByCard }: { number: st
     </div>
   );
 }
+
+/** Picks the warehouse an order ships from, while it hasn't shipped. */
+export function ShipsFrom({ number, current, options }: { number: string; current: string; options: { code: string; label: string }[] }) {
+  const [err, act, pending] = useActionState(orderAction, null);
+  return (
+    <form action={act} className="panel acts">
+      <h3 style={{ margin: 0 }}>Ships from</h3>
+      {err && <p className="err">{err}</p>}
+      <input type="hidden" name="number" value={number} /><input type="hidden" name="action" value="warehouse" />
+      <select name="warehouseCode" defaultValue={current} aria-label="Warehouse">
+        {!current && <option value="">Not set</option>}
+        {options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+      </select>
+      <button className="btn alt sm" disabled={pending}>{pending ? "Saving…" : "Change warehouse"}</button>
+    </form>
+  );
+}

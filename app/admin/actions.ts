@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { OrderStatus } from "@/db/schema";
 import { ADMIN_COOKIE, adminCookieOptions, requireAdmin, signIn } from "@/lib/admin-auth";
-import { AdminError, addNote, markCashCollected, moveOrder } from "@/lib/admin-orders";
+import { AdminError, addNote, markCashCollected, moveOrder, setOrderWarehouse } from "@/lib/admin-orders";
 import { sendConfirmation } from "@/lib/orders";
 import { orderByNumber } from "@/lib/admin-orders";
 
@@ -38,6 +38,7 @@ export async function orderAction(_: string | null, form: FormData): Promise<str
         carrier: str(form, "carrier"), trackingNumber: str(form, "trackingNumber"), trackingUrl: str(form, "trackingUrl"), note: str(form, "note"),
       }, me.name);
     } else if (action === "cash") await markCashCollected(number, me.name);
+    else if (action === "warehouse") await setOrderWarehouse(number, str(form, "warehouseCode"), me.name);
     else if (action === "note") await addNote(number, str(form, "note"), me.name);
     else if (action === "resend") {
       const o = await orderByNumber(number);

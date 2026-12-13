@@ -36,3 +36,5 @@ export async function copyImage(url: string, folder: string) {
 
 /** Links typed into the admin: site paths like /img/x.jpg or https addresses only. */
 export const okImageUrl = (u: string) => /^\/[^/]/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u);
+
+export { okVideoUrl, videoEmbed, VIDEO_TYPES, VIDEO_MAX } from "./video";

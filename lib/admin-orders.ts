@@ -97,3 +97,18 @@ export async function addNote(number: string, note: string, by?: string) {
   if (!o || !text) return;
   await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: withBy(`Note: ${text}`, by) });
 }
+
+/** Moves an order to another warehouse before it ships, taking that warehouse's delivery days for the country. */
+export async function setOrderWarehouse(number: string, code: string, by?: string) {
+  const o = await orderByNumber(number);
+  if (!o) throw new AdminError("Order not found.");
+  if (!["pending_payment", "placed", "confirmed", "packed"].includes(o.status)) throw new AdminError("The warehouse can only change before the order ships.");
+  const wh = code.trim().toUpperCase();
+  if (!wh || wh === o.warehouseCode) return;
+  const [route] = await db().select().from(t.shipRoutes).where(and(eq(t.shipRoutes.country, o.country), eq(t.shipRoutes.warehouseCode, wh)));
+  await db().update(t.orders).set({
+    warehouseCode: wh,
+    ...(route ? { tatMinDays: route.tatMinDays, tatMaxDays: route.tatMaxDays } : {}),
+  }).where(eq(t.orders.id, o.id));
+  await db().insert(t.orderEvents).values({ orderId: o.id, status: o.status, note: withBy(`Ships from ${wh} (was ${o.warehouseCode ?? "not set"})`, by) });
+}

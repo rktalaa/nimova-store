@@ -84,7 +84,8 @@ export async function stockGrid() {
     const hold = held.find((h) => h.productId === pid && h.w === w)?.qty ?? 0;
     return { onHand, held: hold, free: onHand - hold };
   };
-  return { warehouses: codes, rows: products.map((p) => ({ ...p, cells: Object.fromEntries(codes.map((w) => [w, cell(p.id, w)])) })) };
+  const names = Object.fromEntries(whs.filter((w) => w.active).map((w) => [w.code, [w.name, w.city].filter(Boolean).join(", ")]));
+  return { warehouses: codes, names, rows: products.map((p) => ({ ...p, cells: Object.fromEntries(codes.map((w) => [w, cell(p.id, w)])) })) };
 }
 
 export async function recentMoves(limit = 50) {

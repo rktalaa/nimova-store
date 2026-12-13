@@ -2,11 +2,12 @@
 import { useActionState, useState } from "react";
 import { saveProductAction } from "../catalog-actions";
 import { ImageAdd } from "../image-upload";
+import { VideoAdd } from "../video-upload";
 
 export type FormProduct = {
   id?: number; handle: string; sku: string; title: string; productType: string; ageFrom: string; status: "active" | "draft" | "archived";
   sortOrder: number; lead: string; points: string; body: string; weightGrams: string; tags: string;
-  images: { url: string; alt: string }[]; prices: Record<string, { amount: string; compareAt: string }>; stock: Record<string, string>;
+  images: { url: string; alt: string }[]; videos: string[]; prices: Record<string, { amount: string; compareAt: string }>; stock: Record<string, string>;
 };
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
@@ -52,7 +53,21 @@ export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boo
               </span>
             </div>
           ))}
-          <ImageAdd folder="products" onAdd={(url) => setP((x) => ({ ...x, images: [...x.images, { url, alt: "" }] }))} />
+          <ImageAdd folder="products" multiple label={p.images.length ? "Add more images" : "Add images"} onAdd={(url) => setP((x) => ({ ...x, images: [...x.images, { url, alt: "" }] }))} />
+        </div>
+        <div className="panel">
+          <h3 style={{ marginTop: 0 }}>Videos</h3>
+          <p className="date" style={{ marginTop: 0 }}>Shown after the images on the product page.{!uploads && " Video upload turns on once a Blob store is connected in Vercel; YouTube, Vimeo and .mp4 links work now."}</p>
+          {p.videos.map((v, i) => (
+            <div key={v + i} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10, alignItems: "center", marginBottom: 10 }}>
+              <a href={v} target="_blank" rel="noreferrer" style={{ overflowWrap: "anywhere" }}>{v.replace(/^https:\/\//, "").slice(0, 90)}</a>
+              <span style={{ display: "flex", gap: 4 }}>
+                <button type="button" className="link" onClick={() => setP((x) => { const vs = [...x.videos]; if (i > 0) [vs[i - 1], vs[i]] = [vs[i], vs[i - 1]]; return { ...x, videos: vs }; })} aria-label="Move up">↑</button>
+                <button type="button" className="link" onClick={() => setP((x) => ({ ...x, videos: x.videos.filter((_, j) => j !== i) }))}>Remove</button>
+              </span>
+            </div>
+          ))}
+          {p.videos.length < 10 && <VideoAdd uploads={uploads} onAdd={(url) => setP((x) => ({ ...x, videos: [...x.videos, url] }))} />}
         </div>
       </div>
       <div>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useCart } from "./cart";
+import { videoEmbed } from "@/lib/video";
 
 export function AddToCart({ handle }: { handle: string }) {
   const { add } = useCart();
@@ -20,15 +21,24 @@ export function AddToCart({ handle }: { handle: string }) {
   );
 }
 
-export function Gallery({ images, title }: { images: { url: string; alt: string | null }[]; title: string }) {
+export function Gallery({ images, videos = [], title }: { images: { url: string; alt: string | null }[]; videos?: string[]; title: string }) {
+  const items = [...images.map((x) => ({ kind: "image" as const, url: x.url, alt: x.alt })), ...videos.map((url) => ({ kind: "video" as const, url, alt: null }))];
   const [i, setI] = useState(0);
-  const img = images[i];
+  const it = items[i];
+  const embed = it?.kind === "video" ? videoEmbed(it.url) : null;
   return (
     <div>
-      <div className="ph">{img && <img src={img.url} alt={img.alt ?? title} />}</div>
-      {images.length > 1 && (
-        <div className="thumbs">{images.map((x, n) => (
-          <button key={x.url} className={n === i ? "on" : ""} onClick={() => setI(n)} aria-label={`Show photo ${n + 1}`}><img src={x.url} alt="" /></button>
+      <div className="ph">
+        {it?.kind === "image" && <img src={it.url} alt={it.alt ?? title} />}
+        {it?.kind === "video" && (embed
+          ? <iframe src={embed} title={`${title} video`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ width: "100%", aspectRatio: "1", border: 0, display: "block" }} />
+          : <video src={it.url} controls playsInline preload="metadata" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#000", display: "block" }} />)}
+      </div>
+      {items.length > 1 && (
+        <div className="thumbs">{items.map((x, n) => (
+          <button key={x.url + n} className={n === i ? "on" : ""} onClick={() => setI(n)} aria-label={x.kind === "video" ? `Play video ${n - images.length + 1}` : `Show photo ${n + 1}`}>
+            {x.kind === "image" ? <img src={x.url} alt="" /> : <span className="vthumb" aria-hidden>▶</span>}
+          </button>
         ))}</div>
       )}
     </div>

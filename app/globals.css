@@ -135,3 +135,6 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .label .to{font-size:20px;line-height:1.35}.label .cod{font-size:22px;font-weight:700;border:2px solid #111;padding:6px 10px;display:inline-block}
 .noprint{margin:16px auto;max-width:800px;display:flex;gap:10px;padding:0 24px}
 @media print{.noprint{display:none}.adm{background:#fff}.docs{padding:0}.pb{break-after:page}}
+
+.thumbs .vthumb{display:grid;place-items:center;aspect-ratio:1;width:100%;font-size:22px;color:var(--ink)}
+.adm table.routes{width:100%;max-width:640px}.adm table.routes select{min-width:180px}

@@ -60,6 +60,22 @@ export function loginCodeEmail(to: string, code: string): Mail {
   };
 }
 
+export const emailReady = () => !!process.env.RESEND_API_KEY;
+
+/** Invites a team member to set their password for the admin. */
+export function teamInviteEmail(to: string, name: string, link: string, again = false): Mail {
+  const first = name.split(" ")[0] || "there";
+  const intro = again ? "Here's a new link to set your password for the Nimova admin." : "You've been added to the Nimova admin.";
+  return {
+    to,
+    subject: again ? "Your new Nimova admin setup link" : "You're invited to the Nimova admin",
+    html: frame("Set your password", `<p>Hi ${esc(first)},</p><p>${intro} Choose a password to sign in with this email address.</p>
+<p style="margin:24px 0"><a href="${esc(link)}" style="background:#151515;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none">Set my password</a></p>
+<p style="color:#555">The link works once, for 72 hours. If you weren't expecting this, you can ignore this email.</p>`),
+    text: `Hi ${first},\n\n${intro} Choose a password here (works once, for 72 hours):\n${link}`,
+  };
+}
+
 export type UpdateKind = "shipped" | "delivered" | "cancelled" | "returned";
 
 /** Emails the buyer when their order moves to a stage they should hear about. */

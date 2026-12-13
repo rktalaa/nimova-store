@@ -4,7 +4,9 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { ACTION_LABEL, NEXT, STATUS_LABEL, orderByNumber } from "@/lib/admin-orders";
 import { paymentLabel } from "@/lib/orders";
 import { arrivalWindow, money } from "@/lib/money";
-import { OrderActions } from "./order-actions";
+import { OrderActions, ShipsFrom } from "./order-actions";
+import { listWarehouses } from "@/lib/admin-stock";
+import { allRoutes } from "@/lib/routes";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,12 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   if (!o) notFound();
   const a = o.shippingAddress;
   const next = NEXT[o.status].map((s) => ({ to: s, label: ACTION_LABEL[s] }));
+  const open = ["pending_payment", "placed", "confirmed", "packed"].includes(o.status);
+  const [whs, routes] = open ? await Promise.all([listWarehouses(), allRoutes()]) : [[], []];
+  const whOptions = whs.filter((w) => w.active || w.code === o.warehouseCode).map((w) => {
+    const r = routes.find((x) => x.country === o.country && x.warehouseCode === w.code);
+    return { code: w.code, label: `${w.code}${w.name ? ` · ${w.name}` : ""}${r ? ` · ${r.tatMinDays}–${r.tatMaxDays} days` : ` · doesn't ship to ${o.country}`}` };
+  });
   return (
     <div className="wrap">
       <p style={{ marginTop: 20 }}><Link href="/admin/orders">← Orders</Link></p>
@@ -66,6 +74,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
             cashDue={o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && o.status !== "cancelled"}
             paidByCard={o.paymentMethod === "stripe" && o.paymentStatus === "paid"}
           />
+          {open && <ShipsFrom number={o.number} current={o.warehouseCode ?? ""} options={whOptions} />}
         </div>
       </div>
     </div>

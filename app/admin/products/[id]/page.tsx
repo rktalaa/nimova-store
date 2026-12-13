@@ -23,6 +23,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
     status: (p?.status as FormProduct["status"]) ?? "draft", sortOrder: p?.sortOrder ?? 0, lead: p?.lead ?? "", points: (p?.points ?? []).join("\n"),
     body: p?.body ?? "", weightGrams: p?.weightGrams == null ? "" : String(p.weightGrams), tags: (p?.tags ?? []).join(", "),
     images: (p?.images ?? []).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
+    videos: p?.videos ?? [],
     prices: Object.fromEntries(currencies.map((c) => [c, { amount: major(p?.prices[c]?.amount, c), compareAt: major(p?.prices[c]?.compareAt, c) }])),
     stock: Object.fromEntries(warehouses.map((w) => [w, p?.stock[w] == null ? "" : String(p.stock[w])])),
   };
