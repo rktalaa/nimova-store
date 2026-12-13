@@ -41,7 +41,7 @@ export function ProductReviews({ handle, s, list, f, write }: {
   return (
     <section className="band rv" id="reviews" style={{ paddingTop: 0 }}>
       <h2>Ratings and reviews</h2>
-      <div className="rv-top">
+      <div className={s.count ? "rv-top" : "rv-top rv-empty"}>
         <div className="rv-sum">
           {s.count ? (<>
             <div className="rv-big"><b>{s.average.toFixed(1)}</b><div><Stars value={s.average} size={22} /><span>{s.count} {s.count === 1 ? "rating" : "ratings"}</span></div></div>

@@ -14,7 +14,7 @@ export default async function ReviewSettings({ searchParams }: { searchParams: P
   const { saved } = await searchParams;
   const [on, days, row] = await Promise.all([getSetting("review_request_emails"), getSetting("review_request_days"), settingRow("review_request_emails")]);
   return (
-    <div className="wrap" style={{ maxWidth: 980 }}>
+    <div className="wrap">
       <div className="row"><h1>Reviews</h1></div>
       <ReviewsNav active="settings" />
       {saved && <p className="off ok" role="status">Saved.</p>}
