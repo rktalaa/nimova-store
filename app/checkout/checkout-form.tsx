@@ -7,13 +7,13 @@ import { useCart } from "@/components/cart";
 import type { ClientCatalog } from "@/lib/catalog-for-client";
 import { totalsFor } from "@/lib/totals";
 import { arrivalWindow, money } from "@/lib/money";
-import { describeDiscount, type DiscountRule } from "@/lib/discount-math";
+import { describeDiscount, type DiscountRule, type SiteOffer } from "@/lib/discount-math";
 import { addressRule } from "@/lib/address-rules";
 
 let stripePromise: Promise<Stripe | null> | null = null;
 const getStripe = (key: string) => (stripePromise ??= loadStripe(key));
 
-export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatalog; publishableKey: string }) {
+export function CheckoutForm({ catalog, publishableKey, offer }: { catalog: ClientCatalog; publishableKey: string; offer?: SiteOffer | null }) {
   const { lines, ready } = useCart();
   const [method, setMethod] = useState<"stripe" | "cod">(publishableKey || !catalog.country.codEnabled ? "stripe" : "cod");
   const [rule, setRule] = useState<DiscountRule | null>(null);
@@ -33,7 +33,7 @@ export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatal
       {t.codFee > 0 && <div><span>Cash on delivery fee</span><span>{money(t.codFee, c.currency)}</span></div>}
       <div className="tot"><span>Total</span><span>{money(t.total, c.currency)}</span></div>
       <p className="date">Arrives {arrivalWindow(c.tatMinDays, c.tatMaxDays)}</p>
-      <CodeBox country={c.code} currency={c.currency} rule={rule} setRule={setRule} short={t.discountShort} />
+      <CodeBox country={c.code} currency={c.currency} rule={rule} setRule={setRule} short={t.discountShort} offer={offer} />
     </aside>
   );
 
@@ -51,17 +51,17 @@ export function CheckoutForm({ catalog, publishableKey }: { catalog: ClientCatal
   );
 }
 
-function CodeBox({ country, currency, rule, setRule, short }: {
-  country: string; currency: string; rule: DiscountRule | null; setRule: (r: DiscountRule | null) => void; short: number;
+function CodeBox({ country, currency, rule, setRule, short, offer }: {
+  country: string; currency: string; rule: DiscountRule | null; setRule: (r: DiscountRule | null) => void; short: number; offer?: SiteOffer | null;
 }) {
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  async function apply() {
-    if (!code.trim()) return;
+  async function apply(typed = code) {
+    if (!typed.trim()) return;
     setBusy(true); setErr("");
     try {
-      const res = await fetch("/api/discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, country }) });
+      const res = await fetch("/api/discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: typed, country }) });
       const data = await res.json();
       if (!res.ok) { setErr(data.error ?? "That code isn't valid."); return; }
       setRule(data.rule); setCode("");
@@ -77,8 +77,13 @@ function CodeBox({ country, currency, rule, setRule, short }: {
     <div style={{ display: "block", marginTop: 8 }}>
       <div style={{ display: "flex", gap: 8 }}>
         <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } }} placeholder="Discount code" aria-label="Discount code" maxLength={40} style={{ flex: 1, minWidth: 0 }} />
-        <button type="button" className="btn alt sm" onClick={apply} disabled={busy || !code.trim()}>{busy ? "…" : "Apply"}</button>
+        <button type="button" className="btn alt sm" onClick={() => apply()} disabled={busy || !code.trim()}>{busy ? "…" : "Apply"}</button>
       </div>
+      {offer && !err && (
+        <button type="button" className="offer-use" onClick={() => apply(offer.code)} disabled={busy}>
+          <span className="offer-tag">{offer.code}</span><span>{offer.text}</span><b>Apply</b>
+        </button>
+      )}
       {err && <p className="err" role="alert" style={{ margin: "4px 0 0" }}>{err}</p>}
     </div>
   );

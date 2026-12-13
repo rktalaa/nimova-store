@@ -241,6 +241,9 @@ export const discounts = pgTable("discounts", {
   usageLimit: integer("usage_limit"), // null = no limit
   usedCount: integer("used_count").notNull().default(0),
   oncePerEmail: boolean("once_per_email").notNull().default(false),
+  firstOrderOnly: boolean("first_order_only").notNull().default(false), // only for an email and phone with no earlier order
+  showOnSite: boolean("show_on_site").notNull().default(false), // shown in the offer strip at the top of the store
+  siteText: text("site_text"), // the strip's words; empty = built from the code
   active: boolean("active").notNull().default(true),
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
-import { BottomNav, CartLink, CountryPicker, MobileMenu, NewsletterForm, SearchBox } from "@/components/header-bits";
+import { BottomNav, CartLink, CountryPicker, MobileMenu, NewsletterForm, OfferStrip, SearchBox } from "@/components/header-bits";
+import { siteOffer } from "@/lib/discounts";
 import { money } from "@/lib/money";
 import { Chrome } from "@/components/chrome";
 import { currentCountry, listCountries } from "@/lib/store";
@@ -29,6 +30,7 @@ const NAV = [
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [countries, country] = await Promise.all([listCountries(), currentCountry()]);
+  const offer = country.enabled ? await siteOffer(country.code, country.currency) : null;
   const testMode = publishableKey().startsWith("pk_test"); // only when a test key is actually in use
   const picker = countries.map((c) => ({ code: c.code, currency: c.currency, name: c.name }));
   // Trust line under the header, built only from the shopper's country settings.
@@ -44,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Chrome
             top={<>
           {testMode && <div className="note">Test store. Payments run in Stripe test mode, so no real money moves.</div>}
+          {offer && <OfferStrip text={offer.text} code={offer.code} />}
           <header className="site-header">
             <div className="wrap">
               <MobileMenu links={NAV}>

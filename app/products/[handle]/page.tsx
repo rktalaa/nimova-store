@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteOffer } from "@/lib/discounts";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AddToCart, Gallery } from "@/components/add-to-cart";
@@ -60,6 +61,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     ...(summary.count ? { aggregateRating: { "@type": "AggregateRating", ratingValue: summary.average.toFixed(1), reviewCount: summary.count, bestRating: 5, worstRating: 1 } } : {}),
   };
   const sellable = country.enabled && p.price != null;
+  const offer = sellable ? await siteOffer(country.code, country.currency) : null;
   return (
     <div className="wrap">
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden>/</span><Link href="/collections/all">Shop</Link><span aria-hidden>/</span><span aria-current="page">{p.title}</span></nav>
@@ -72,6 +74,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           {sellable ? (
             <>
               <p style={{ margin: "4px 0 0" }}><Price amount={p.price!} was={p.compareAt} currency={country.currency} size="lg" /></p>
+              {offer && <p className="pdp-offer"><span className="offer-tag">{offer.code}</span>{offer.text}</p>}
               <div className="ship">
                 <span><i aria-hidden>{SHIP_IC.truck}</i><span>Delivery to <b>{country.name}</b>: arrives <b>{arrivalWindow(country.tatMinDays, country.tatMaxDays)}</b></span></span>
                 {country.freeShippingOver != null && <span><i aria-hidden>{SHIP_IC.gift}</i><span>Free delivery over {money(country.freeShippingOver, country.currency)}, otherwise {money(country.shippingFee, country.currency)}</span></span>}

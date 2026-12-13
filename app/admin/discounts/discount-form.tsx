@@ -4,7 +4,7 @@ import { saveDiscountAction } from "../discount-actions";
 
 export type FormDiscount = {
   id: number; code: string; kind: "percent" | "fixed" | "free_shipping"; value: string; currency: string; minSubtotal: string; countries: string;
-  startsAt: string; endsAt: string; usageLimit: string; oncePerEmail: boolean; active: boolean; note: string; used: number; state: string;
+  startsAt: string; endsAt: string; usageLimit: string; oncePerEmail: boolean; firstOrderOnly: boolean; showOnSite: boolean; siteText: string; active: boolean; note: string; used: number; state: string;
 };
 
 export function DiscountForm({ d }: { d: FormDiscount | null }) {
@@ -36,6 +36,11 @@ export function DiscountForm({ d }: { d: FormDiscount | null }) {
         {f("endsAt", "Ends", { type: "datetime-local" })}
         {f("usageLimit", "Total uses (empty: no limit)", { inputMode: "numeric" })}
       </div>
+      <div className="row" style={{ marginTop: 12, marginBottom: 0, gap: 18, flexWrap: "wrap", justifyContent: "flex-start" }}>
+        {box("firstOrderOnly", "First order only (checks email and phone)", d?.firstOrderOnly ?? false)}
+        {box("showOnSite", "Show in the offer strip at the top of the store", d?.showOnSite ?? false)}
+      </div>
+      <label className="sm" style={{ marginTop: 10, display: "block" }}>Offer strip words (empty: e.g. &ldquo;New here? Get 20% off your first order&rdquo;). The code is shown after them.<input name="siteText" defaultValue={d?.siteText ?? ""} maxLength={120} /></label>
       <label className="sm" style={{ marginTop: 10, display: "block" }}>Note for the team (not shown to shoppers)<input name="note" defaultValue={d?.note ?? ""} maxLength={300} /></label>
       <div className="row" style={{ marginTop: 12, marginBottom: 0, alignItems: "center" }}>
         {box("oncePerEmail", "One use per customer email", d?.oncePerEmail ?? false)}

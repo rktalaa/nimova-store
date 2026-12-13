@@ -17,3 +17,6 @@ export function applyDiscount(rule: DiscountRule | null | undefined, subtotal: n
 
 export const describeDiscount = (r: Pick<DiscountRule, "kind" | "value">, fmt: (minor: number) => string) =>
   r.kind === "percent" ? `${r.value}% off` : r.kind === "fixed" ? `${fmt(r.value)} off` : "Free delivery";
+
+/** A code shown to shoppers in the offer strip, the cart and checkout. */
+export type SiteOffer = { code: string; text: string };

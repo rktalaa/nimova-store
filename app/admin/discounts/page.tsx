@@ -20,14 +20,14 @@ export default async function Discounts() {
   return (
     <div className="wrap" style={{ maxWidth: 980 }}>
       <h1>Discounts & coupons</h1>
-      <p className="date">Codes shoppers type at checkout. A percentage comes off the items; a fixed amount needs its currency and only works in countries that use it. Free delivery removes the delivery fee. Times are Dubai time. Card orders count a use once they&apos;re paid, cash orders when they&apos;re placed.</p>
+      <p className="date">Codes shoppers type at checkout. A percentage comes off the items; a fixed amount needs its currency and only works in countries that use it. Free delivery removes the delivery fee. Times are Dubai time. Card orders count a use once they&apos;re paid, cash orders when they&apos;re placed. When several codes are set to show in the offer strip, the newest live one for the shopper&apos;s country is shown.</p>
       {[...list, null].map((d) => (
         <DiscountForm key={d?.id ?? "new"} d={d ? {
           id: d.id, code: d.code, kind: d.kind as FormDiscount["kind"],
           value: d.kind === "fixed" ? major(d.value, d.currency) : d.kind === "percent" ? String(d.value) : "",
           currency: d.currency ?? "", minSubtotal: major(d.minSubtotal, d.currency), countries: d.countries.join(", "),
           startsAt: local(d.startsAt), endsAt: local(d.endsAt), usageLimit: d.usageLimit == null ? "" : String(d.usageLimit),
-          oncePerEmail: d.oncePerEmail, active: d.active, note: d.note ?? "", used: d.usedCount, state: state(d),
+          oncePerEmail: d.oncePerEmail, firstOrderOnly: d.firstOrderOnly, showOnSite: d.showOnSite, siteText: d.siteText ?? "", active: d.active, note: d.note ?? "", used: d.usedCount, state: state(d),
         } : null} />
       ))}
     </div>

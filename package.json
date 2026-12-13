@@ -10,7 +10,7 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx db/seed.ts",
     "typecheck": "tsc --noEmit",
-    "vercel-build": "if [ -n \"$DATABASE_URL\" ]; then drizzle-kit push --force && tsx db/seed.ts --if-empty && tsx db/import-shopify.ts && tsx db/replace-shopify-policies.ts; fi && next build"
+    "vercel-build": "if [ -n \"$DATABASE_URL\" ]; then drizzle-kit push --force && tsx db/seed.ts --if-empty && tsx db/import-shopify.ts && tsx db/replace-shopify-policies.ts && tsx db/add-offers.ts; fi && next build"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

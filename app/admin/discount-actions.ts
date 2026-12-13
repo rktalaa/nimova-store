@@ -33,6 +33,9 @@ export async function saveDiscountAction(_: string | null, form: FormData): Prom
       startsAt: starts, endsAt: ends,
       usageLimit: limit == null ? null : Math.round(limit),
       oncePerEmail: form.get("oncePerEmail") === "on",
+      firstOrderOnly: form.get("firstOrderOnly") === "on",
+      showOnSite: form.get("showOnSite") === "on",
+      siteText: str(form, "siteText").slice(0, 120),
       active: form.get("active") === "on",
       note: str(form, "note"),
     });

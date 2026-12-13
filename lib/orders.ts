@@ -57,7 +57,7 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   let discountCode: string | null = null;
   let d = applyDiscount(null, subtotal);
   if (input.discountCode?.trim()) {
-    const found = await findDiscount(input.discountCode, { country: country.code, currency: country.currency, email: input.email });
+    const found = await findDiscount(input.discountCode, { country: country.code, currency: country.currency, email: input.email, phone: input.address.phone });
     if ("error" in found) throw new CheckoutError(found.error);
     d = applyDiscount(found.rule, subtotal);
     if (d.short > 0) throw new CheckoutError(`Add ${money(d.short, country.currency)} more to use code ${found.rule.code}.`);

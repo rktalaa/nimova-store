@@ -119,3 +119,21 @@ export function NewsletterForm() {
     </form>
   );
 }
+
+/** The thin offer line above the header, e.g. "New here? Get 20% off your first order · NIMOVA". Tapping the code copies it. */
+export function OfferStrip({ text, code }: { text: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="offer-strip">
+      <div className="wrap">
+        <span>{text} with code</span>
+        <button type="button" className="offer-code" aria-label={`Copy code ${code}`} onClick={async () => {
+          try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* copying isn't allowed here */ }
+        }}>
+          {code}
+          <span className="offer-copy">{copied ? "Copied" : "Copy"}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
