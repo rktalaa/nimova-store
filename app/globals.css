@@ -567,3 +567,11 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:4px}
   .ho-text{font-size:15px;margin-bottom:16px}
   .ho-btn{flex:1}
 }
+
+/* Whole banner opens its page, not just the button */
+a.split-link,a.hero-link{display:grid;color:inherit;text-decoration:none}
+a.hero-link{display:block;color:#fff}
+a.split-link:hover .btn,a.hero-link:hover .btn{filter:brightness(1.12)}
+.ho{cursor:pointer}
+.ho-stretch::after{content:"";position:absolute;inset:0;z-index:3}
+.ho .ho-code{position:relative;z-index:4}

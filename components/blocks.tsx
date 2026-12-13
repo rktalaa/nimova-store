@@ -45,7 +45,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
               {s(d.highlight) && <p className="ho-deal"><b>{s(d.highlight)}</b>{s(d.highlightSub) && <span>{s(d.highlightSub)}</span>}</p>}
               {s(d.text) && <p className="ho-text">{s(d.text)}</p>}
               <div className="ho-act">
-                {s(d.ctaHref) && <Link className="btn ho-btn" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
+                {s(d.ctaHref) && <Link className="btn ho-btn ho-stretch" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
                 {code && <CopyCode code={code} />}
               </div>
             </div>
@@ -56,13 +56,20 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
         );
       }
       return (
-        <div className={s(d.mobileImage) ? "hero has-m" : "hero"}>
-          <Pic d={d} />
-          <div className="txt"><div className="wrap">
-            <h1>{s(d.title)}</h1><p>{s(d.text)}</p>
-            {s(d.ctaHref) && <Link className="btn mint" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}
-          </div></div>
-        </div>
+        s(d.ctaHref) ? (
+          <Link className={s(d.mobileImage) ? "hero hero-link has-m" : "hero hero-link"} href={s(d.ctaHref)}>
+            <Pic d={d} />
+            <div className="txt"><div className="wrap">
+              <h1>{s(d.title)}</h1><p>{s(d.text)}</p>
+              {s(d.ctaLabel) && <span className="btn mint">{s(d.ctaLabel)}</span>}
+            </div></div>
+          </Link>
+        ) : (
+          <div className={s(d.mobileImage) ? "hero has-m" : "hero"}>
+            <Pic d={d} />
+            <div className="txt"><div className="wrap"><h1>{s(d.title)}</h1><p>{s(d.text)}</p></div></div>
+          </div>
+        )
       );
     case "products": {
       const list = await listProducts(country, Array.isArray(d.handles) ? (d.handles as string[]) : undefined);
@@ -75,11 +82,17 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
     }
     case "banner":
       return (
-        <div className={`split ${s(d.tone)} ${d.flip ? "flip" : ""}`}>
-          <Pic d={d} lazy />
-          <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p>
-            {s(d.ctaHref) && <Link className="btn" href={s(d.ctaHref)}>{s(d.ctaLabel)}</Link>}</div>
-        </div>
+        s(d.ctaHref) ? (
+          <Link className={`split split-link ${s(d.tone)} ${d.flip ? "flip" : ""}`} href={s(d.ctaHref)}>
+            <Pic d={d} lazy />
+            <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p>{s(d.ctaLabel) && <span className="btn">{s(d.ctaLabel)}</span>}</div>
+          </Link>
+        ) : (
+          <div className={`split ${s(d.tone)} ${d.flip ? "flip" : ""}`}>
+            <Pic d={d} lazy />
+            <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p></div>
+          </div>
+        )
       );
     case "values":
       return (

@@ -42,6 +42,25 @@ async function mixPicture() {
   console.log("Sale banner picture set to the bowl and spoon mix.");
 }
 
+const MARK4 = "home_bowl_banner_dec13d";
+/** Fourth pass: the suction bowl banner uses the bowl photo on the wooden table (gallery photo 5), Raman's pick on 13 Dec,
+ *  only if the banner still shows the photo the first pass set. */
+async function bowlBannerPhoto() {
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK4}`);
+  if (done) return;
+  const oldImage = await productImage("3-in-1-baby-bowl", 2);
+  const newImage = await productImage("3-in-1-baby-bowl", 4);
+  if (newImage) {
+    const banners = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "banner")));
+    for (const b of banners)
+      if (b.data.ctaHref === "/products/3-in-1-baby-bowl" && (!b.data.image || b.data.image === oldImage))
+        await d.update(t.cmsBlocks).set({ data: { ...b.data, image: newImage } }).where(eq(t.cmsBlocks.id, b.id));
+  }
+  await d.insert(t.storeSettings).values({ key: MARK4, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log("Suction bowl banner photo updated.");
+}
+
 async function productImage(handle: string, nth: number) {
   const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
   if (!p) return "";
@@ -53,7 +72,7 @@ async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
-  if (done) { await retitle(); await mixPicture(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
 
   const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
   const hero = blocks.find((b) => b.type === "hero");
@@ -74,6 +93,7 @@ async function main() {
   await d.insert(t.storeSettings).values({ key: MARK, value: true, updatedBy: "build" }).onConflictDoNothing();
   await d.insert(t.storeSettings).values({ key: MARK2, value: true, updatedBy: "build" }).onConflictDoNothing();
   await mixPicture();
+  await bowlBannerPhoto();
   console.log(`Home banners refreshed (hero ${hero ? "updated" : "missing"}, bowl banner ${bowl && bowlImage ? "updated" : "unchanged"}).`);
 }
 
