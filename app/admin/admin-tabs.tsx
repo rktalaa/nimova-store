@@ -7,9 +7,10 @@ export function AdminTabs({ tabs }: { tabs: { label: string; href: string }[] })
   const path = usePathname();
   return (
     <nav className="adm-tabs"><div className="wrap">
-      {tabs.map((x) => (
-        <Link key={x.href} href={x.href} className={path === x.href || path.startsWith(x.href + "/") ? "on" : undefined}>{x.label}</Link>
-      ))}
+      {tabs.map((x) => {
+        const on = [x.href, ...(x.href === "/admin/pages" ? ["/admin/journal"] : [])].some((h) => path === h || path.startsWith(h + "/"));
+        return <Link key={x.href} href={x.href} className={on ? "on" : undefined}>{x.label}</Link>;
+      })}
     </div></nav>
   );
 }

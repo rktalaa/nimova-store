@@ -111,6 +111,7 @@ export const pages = pgTable("pages", {
   handle: text("handle").primaryKey(),
   title: text("title").notNull(),
   bodyHtml: text("body_html").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }), // set when saved in the admin; shown as "Last updated" on policies
 });
 
 /**

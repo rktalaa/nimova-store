@@ -17,7 +17,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
   const site = process.env.STORE_URL || "https://www.nimovababy.com";
   return (
     <div className="wrap jr">
-      <p className="jr-back"><Link href="/admin/journal">← Journal</Link></p>
+      <p className="jr-back"><Link href="/admin/journal">← Blogs</Link></p>
       <PostEditor
         saved={!!sp.saved}
         site={site}

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { BLOG, journalPosts } from "@/lib/admin-journal";
+import { PagesNav } from "../pages/pages-nav";
 
-export const metadata = { title: "Journal" };
+export const metadata = { title: "Blogs" };
 export const dynamic = "force-dynamic";
 
 const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" });
@@ -19,7 +20,8 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
   );
   return (
     <div className="wrap">
-      <div className="row"><h1>Journal</h1><Link className="btn" href="/admin/journal/new">New post</Link></div>
+      <div className="row"><h1>Pages</h1><Link className="btn" href="/admin/journal/new">New post</Link></div>
+      <PagesNav active="blogs" />
       {sp.deleted && <p className="off" role="status">Post deleted.</p>}
       <div className="chips">
         {chip("", "All", all.length)}{chip("live", "Live", all.filter(live).length)}{chip("draft", "Drafts and scheduled", all.filter((p) => !live(p)).length)}

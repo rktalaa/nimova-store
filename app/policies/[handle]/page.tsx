@@ -24,6 +24,7 @@ export default async function PolicyPage({ params }: Props) {
   return (
     <div className="wrap"><article className="post">
       <h1>{page.title}</h1>
+      {page.updatedAt && <p className="date">Last updated {page.updatedAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" })}</p>}
       <div className="post-body" dangerouslySetInnerHTML={{ __html: tidyHtml(page.bodyHtml) }} />
     </article></div>
   );

@@ -18,7 +18,7 @@ export const TABS = [
   { area: "warehouses", label: "Warehouses", href: "/admin/warehouses" },
   { area: "serviceability", label: "Serviceability", href: "/admin/serviceability" },
   { area: "cms", label: "CMS", href: "/admin/content" },
-  { area: "cms", label: "Journal", href: "/admin/journal" },
+  { area: "cms", label: "Pages", href: "/admin/pages" }, // Blogs (the journal), policies and store pages
   { area: "emails", label: "Emails", href: "/admin/emails" },
   { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
   { area: "users", label: "Users", href: "/admin/users" },
