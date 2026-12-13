@@ -18,11 +18,13 @@ function clean(type: string, d: Record<string, unknown>): Record<string, unknown
   const image = str(d.image, 1000), mobileImage = str(d.mobileImage, 1000), ctaHref = str(d.ctaHref, 500);
   if (image && !okImageUrl(image)) return "Image links must start with https:// or /.";
   if (mobileImage && !okImageUrl(mobileImage)) return "The phone picture link must start with https:// or /.";
+  const image2 = str(d.image2, 1000);
+  if (image2 && !okImageUrl(image2)) return "The second picture link must start with https:// or /.";
   if (!okHref(ctaHref)) return "Button links must start with / (a page on this store) or https://.";
   switch (type) {
     case "hero": return { image, mobileImage, title: str(d.title), text: str(d.text, 600), ctaLabel: str(d.ctaLabel, 40), ctaHref,
       style: str(d.style) === "offer" ? "offer" : "", eyebrow: str(d.eyebrow, 60), highlight: str(d.highlight, 40), highlightSub: str(d.highlightSub, 60),
-      code: str(d.code, 40).toUpperCase().replace(/[^A-Z0-9_-]/g, "") };
+      code: str(d.code, 40).toUpperCase().replace(/[^A-Z0-9_-]/g, ""), image2: str(d.style) === "offer" ? image2 : "" };
     case "banner": return { image, mobileImage, title: str(d.title), text: str(d.text, 600), ctaLabel: str(d.ctaLabel, 40), ctaHref,
       tone: ["soft", "peach", ""].includes(str(d.tone)) ? str(d.tone) : "", flip: d.flip === true };
     case "products": return { title: str(d.title), handles: Array.isArray(d.handles) ? d.handles.map((h) => str(h, 120)).filter(Boolean).slice(0, 12) : [] };

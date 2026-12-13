@@ -47,6 +47,15 @@ export function BlockForm(props: P) {
             {field("highlight", "Big offer line, e.g. Flat 20% off")}
             {field("highlightSub", "Under the offer line, e.g. your first order")}
             {field("code", "Discount code to show with a Copy button (shows only while the code is live)")}
+            <div className="w" style={{ display: "grid", gap: 8, padding: 12, border: "1px dashed var(--line)", borderRadius: 10 }}>
+              <b style={{ fontSize: 14 }}>Second picture (optional)</b>
+              <span className="date" style={{ marginTop: -4 }}>Shows as a small card over the corner of the main picture, for a mix of two products. A square product photo works best.</span>
+              {s(d.image2) && <img src={s(d.image2)} alt="" style={{ width: 120, aspectRatio: "1/1", objectFit: "cover", borderRadius: 8 }} />}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <ImageAdd folder="banners" label={s(d.image2) ? "Replace the second picture" : "Add a second picture"} onAdd={(url) => set("image2", url)} />
+                {s(d.image2) && <button type="button" className="btn alt sm" onClick={() => set("image2", "")}>Remove the second picture</button>}
+              </div>
+            </div>
             <span className="date w">A product picture on a plain background works best for the sale banner.</span>
           </>}
         </>}

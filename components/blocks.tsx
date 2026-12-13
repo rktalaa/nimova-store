@@ -49,7 +49,12 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
                 {code && <CopyCode code={code} />}
               </div>
             </div>
-            {(s(d.image) || s(d.mobileImage)) && <div className="ho-pic"><Pic d={d} /></div>}
+            {(s(d.image) || s(d.mobileImage)) && (
+              <div className={s(d.image2) ? "ho-mix" : undefined}>
+                <div className="ho-pic"><Pic d={d} /></div>
+                {s(d.image2) && <div className="ho-pic2"><img src={s(d.image2)} alt="" /></div>}
+              </div>
+            )}
           </div></section>
         );
       }
