@@ -153,9 +153,13 @@ function Form({ catalog, method, setMethod, total, stripeOn, discountCode }: {
         <label className="sm">Country<input value={c.name} readOnly /></label>
       </div></fieldset>
       <fieldset><legend>Payment</legend><div className="pay">
-        <label className="opt"><input type="radio" name="pm" checked={method === "stripe"} onChange={() => setMethod("stripe")} />
-          <span>Card, Apple Pay or Google Pay<small>Apple Pay shows on Apple devices in Safari</small></span></label>
-        {method === "stripe" && (stripeOn ? <PaymentElement options={{ layout: "tabs" }} /> : <p className="off">Card payments switch on once the Stripe keys are added.</p>)}
+        {/* Card payments only show once Stripe keys are set in Vercel. */}
+        {stripeOn && (<>
+          <label className="opt"><input type="radio" name="pm" checked={method === "stripe"} onChange={() => setMethod("stripe")} />
+            <span>Card, Apple Pay or Google Pay<small>Apple Pay shows on Apple devices in Safari</small></span></label>
+          {method === "stripe" && <PaymentElement options={{ layout: "tabs" }} />}
+        </>)}
+        {!stripeOn && !c.codEnabled && <p className="off">Payments for {c.name} open soon.</p>}
         {c.codEnabled && (
           <label className="opt"><input type="radio" name="pm" checked={method === "cod"} onChange={() => setMethod("cod")} />
             <span>Cash on delivery<small>{money(c.codFee, c.currency)} fee, pay the courier</small></span></label>
