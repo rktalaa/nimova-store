@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db, t } from "@/db";
+import { stripeReady } from "./stripe";
 
 export const COUNTRY_COOKIE = "nimova_country";
 export const DEFAULT_COUNTRY = "AE";
@@ -11,8 +12,12 @@ export type ProductView = typeof t.products.$inferSelect & {
   price: number | null; // minor units in the shopper's currency, null if not sold there
 };
 
+/** Countries for the storefront. codEnabled here is what shoppers get: a country set to
+ * "cash on delivery until card payments are on" stops offering it once Stripe is ready. */
 export async function listCountries() {
-  return db().select().from(t.countries).orderBy(asc(t.countries.sortOrder));
+  const rows = await db().select().from(t.countries).orderBy(asc(t.countries.sortOrder));
+  const cards = stripeReady();
+  return rows.map((c) => (c.codUntilCards && cards ? { ...c, codEnabled: false } : c));
 }
 
 /** The shopper's country, from their cookie, falling back to the UAE. */

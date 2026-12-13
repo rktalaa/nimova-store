@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { saveCountryAction } from "../content-actions";
 
 type R = { warehouseCode: string; tatMinDays: string; tatMaxDays: string };
-type C = { code: string; name: string; currency: string; enabled: boolean; routes: R[]; shippingFee: string; freeShippingOver: string; codEnabled: boolean; codFee: string; sortOrder: string };
+type C = { code: string; name: string; currency: string; enabled: boolean; routes: R[]; shippingFee: string; freeShippingOver: string; codEnabled: boolean; codUntilCards: boolean; codFee: string; sortOrder: string };
 
 export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code: string; name: string; active: boolean }[] }) {
   const [res, act, pending] = useActionState(saveCountryAction, null);
@@ -57,7 +57,10 @@ export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code
       </table>
       <button type="button" className="btn alt sm" style={{ marginTop: 8 }} onClick={() => setRoutes((rs) => [...rs, { warehouseCode: "", tatMinDays: "1", tatMaxDays: "3" }])}>Add a warehouse</button>
       <div className="row" style={{ marginTop: 12, marginBottom: 0, alignItems: "center" }}>
-        {box("codEnabled", "Offer cash on delivery", c?.codEnabled ?? false)}
+        <span style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          {box("codEnabled", "Offer cash on delivery", c?.codEnabled ?? false)}
+          {box("codUntilCards", "Only until card payments are on", c?.codUntilCards ?? false)}
+        </span>
         <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {res === "saved" ? <span style={{ color: "var(--green)" }}>Saved</span> : res ? <span className="err">{res}</span> : null}
           <button className="btn sm" disabled={pending}>{pending ? "Saving…" : c ? "Save" : "Add country"}</button>

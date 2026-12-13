@@ -11,6 +11,7 @@ import { findDiscount, redeemDiscount } from "./discounts";
 import { orderConfirmationEmail, sendEmail } from "./email";
 import { newOrderAlert } from "./team-alerts";
 import { siteUrl } from "@/lib/site";
+import { addressProblem } from "./address-rules";
 
 export const checkoutSchema = z.object({
   country: z.string().length(2),
@@ -36,6 +37,8 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   const country = (await listCountries()).find((c) => c.code === input.country);
   if (!country || !country.enabled) throw new CheckoutError("We don't deliver to that country yet.");
   if (input.paymentMethod === "cod" && !country.codEnabled) throw new CheckoutError("Cash on delivery isn't offered there.");
+  const badAddress = addressProblem(country.code, input.address);
+  if (badAddress) throw new CheckoutError(badAddress);
 
   const handles = [...new Set(input.items.map((i) => i.handle))];
   const rows = await db().select().from(t.products).where(and(inArray(t.products.handle, handles), eq(t.products.status, "active")));

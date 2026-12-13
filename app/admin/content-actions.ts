@@ -70,7 +70,7 @@ export async function blockListAction(form: FormData) {
 const countrySchema = z.object({
   code: z.string().regex(/^[A-Z]{2}$/), name: z.string().min(1).max(80), currency: z.string().regex(/^[A-Z]{3}$/),
   enabled: z.boolean(),
-  shippingFee: z.number().min(0), freeShippingOver: z.number().min(0).nullable(), codEnabled: z.boolean(), codFee: z.number().min(0), sortOrder: z.number().int(),
+  shippingFee: z.number().min(0), freeShippingOver: z.number().min(0).nullable(), codEnabled: z.boolean(), codUntilCards: z.boolean(), codFee: z.number().min(0), sortOrder: z.number().int(),
 });
 
 const FIELD: Record<string, string> = {
@@ -83,7 +83,7 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
   const num = (k: string) => (f(k) === "" ? null : Number(f(k)));
   const parsed = countrySchema.safeParse({
     code: f("code").toUpperCase(), name: f("name"), currency: f("currency").toUpperCase(), enabled: form.get("enabled") === "on",
-    shippingFee: num("shippingFee") ?? 0, freeShippingOver: num("freeShippingOver"), codEnabled: form.get("codEnabled") === "on",
+    shippingFee: num("shippingFee") ?? 0, freeShippingOver: num("freeShippingOver"), codEnabled: form.get("codEnabled") === "on", codUntilCards: form.get("codUntilCards") === "on",
     codFee: num("codFee") ?? 0, sortOrder: num("sortOrder") ?? 0,
   });
   if (!parsed.success) {
@@ -107,7 +107,7 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
   const row = {
     name: c.name, currency: c.currency, enabled: c.enabled,
     shippingFee: toMinor(c.shippingFee, c.currency), freeShippingOver: c.freeShippingOver == null ? null : toMinor(c.freeShippingOver, c.currency),
-    codEnabled: c.codEnabled, codFee: toMinor(c.codFee, c.currency), sortOrder: c.sortOrder,
+    codEnabled: c.codEnabled, codUntilCards: c.codUntilCards, codFee: toMinor(c.codFee, c.currency), sortOrder: c.sortOrder,
   };
   const [had] = await db().select({ code: t.countries.code }).from(t.countries).where(eq(t.countries.code, c.code));
   if (had) await db().update(t.countries).set(row).where(eq(t.countries.code, c.code));

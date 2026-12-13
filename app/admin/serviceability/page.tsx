@@ -23,7 +23,7 @@ export default async function Settings() {
             const mine = routes.filter((r) => r.country === c.code).map((r) => ({ warehouseCode: r.warehouseCode, tatMinDays: String(r.tatMinDays), tatMaxDays: String(r.tatMaxDays) }));
             return mine.length || !c.warehouseCode ? mine : [{ warehouseCode: c.warehouseCode, tatMinDays: String(c.tatMinDays), tatMaxDays: String(c.tatMaxDays) }];
           })(),
-          shippingFee: major(c.shippingFee, c.currency), freeShippingOver: major(c.freeShippingOver, c.currency), codEnabled: c.codEnabled, codFee: major(c.codFee, c.currency), sortOrder: String(c.sortOrder),
+          shippingFee: major(c.shippingFee, c.currency), freeShippingOver: major(c.freeShippingOver, c.currency), codEnabled: c.codEnabled, codUntilCards: c.codUntilCards, codFee: major(c.codFee, c.currency), sortOrder: String(c.sortOrder),
         } : null} />
       ))}
     </div>

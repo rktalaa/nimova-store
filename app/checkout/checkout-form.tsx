@@ -8,6 +8,7 @@ import type { ClientCatalog } from "@/lib/catalog-for-client";
 import { totalsFor } from "@/lib/totals";
 import { arrivalWindow, money } from "@/lib/money";
 import { describeDiscount, type DiscountRule } from "@/lib/discount-math";
+import { addressRule } from "@/lib/address-rules";
 
 let stripePromise: Promise<Stripe | null> | null = null;
 const getStripe = (key: string) => (stripePromise ??= loadStripe(key));
@@ -87,6 +88,7 @@ function Form({ catalog, method, setMethod, total, stripeOn, discountCode }: {
   catalog: ClientCatalog; method: "stripe" | "cod"; setMethod: (m: "stripe" | "cod") => void; total: number; stripeOn: boolean; discountCode?: string;
 }) {
   const c = catalog.country;
+  const ar = addressRule(c.code);
   const { lines } = useCart();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -133,7 +135,7 @@ function Form({ catalog, method, setMethod, total, stripeOn, discountCode }: {
       <h1>Checkout</h1>
       <fieldset><legend>Contact</legend><div className="fields">
         <label className="sm w">Email<input type="email" name="email" required autoComplete="email" /></label>
-        <label className="sm w">Mobile<input name="phone" required autoComplete="tel" /></label>
+        <label className="sm w">Mobile<input name="phone" type="tel" required autoComplete="tel" placeholder={ar.phoneExample} /></label>
       </div></fieldset>
       <fieldset><legend>Delivery</legend><div className="fields">
         <label className="sm">First name<input name="firstName" required autoComplete="given-name" /></label>
@@ -141,8 +143,8 @@ function Form({ catalog, method, setMethod, total, stripeOn, discountCode }: {
         <label className="sm w">Address<input name="line1" required autoComplete="address-line1" /></label>
         <label className="sm w">Apartment, villa, building (optional)<input name="line2" autoComplete="address-line2" /></label>
         <label className="sm">City<input name="city" required autoComplete="address-level2" /></label>
-        <label className="sm">Area or state (optional)<input name="region" autoComplete="address-level1" /></label>
-        <label className="sm">Postcode (optional)<input name="postcode" autoComplete="postal-code" /></label>
+        <label className="sm">{ar.region.label}{ar.region.required ? "" : " (optional)"}<input name="region" required={ar.region.required} autoComplete="address-level1" /></label>
+        <label className="sm">{ar.postcode.label}{ar.postcode.required ? "" : " (optional)"}<input name="postcode" required={ar.postcode.required} pattern={ar.postcode.pattern} title={ar.postcode.hint} inputMode={ar.postcode.pattern ? "numeric" : undefined} autoComplete="postal-code" /></label>
         <label className="sm">Country<input value={c.name} readOnly /></label>
       </div></fieldset>
       <fieldset><legend>Payment</legend><div className="pay">

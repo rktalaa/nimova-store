@@ -15,6 +15,8 @@ export const countries = pgTable("countries", {
   freeShippingOver: integer("free_shipping_over"), // minor units, null = never free
   codEnabled: boolean("cod_enabled").notNull().default(false),
   codFee: integer("cod_fee").notNull().default(0), // minor units
+  // Cash on delivery only while card payments are off; once Stripe is live the country becomes prepaid only.
+  codUntilCards: boolean("cod_until_cards").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
