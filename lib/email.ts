@@ -1,5 +1,6 @@
 import { money } from "./money";
 import { SAMPLE, fill, wording, type TemplateKey, type Wording } from "./email-templates";
+import { siteUrl } from "@/lib/site";
 
 export type Mail = { to: string; subject: string; html: string; text: string };
 
@@ -116,7 +117,7 @@ export async function orderUpdateEmail(kind: UpdateKind, o: UpdateMail): Promise
 
 /** A sample of any email, with made-up order details, for previews and tests in the admin. */
 export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://nimovababy.com";
+  const site = siteUrl();
   const order = {
     number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, currency: "AED", total: 8900, subtotal: 6900, discount: 0, discountCode: null,
     shipping: 1500, codFee: 1000, paymentLabel: SAMPLE.payment, eta: SAMPLE.arrives, link: `${site}/account`,

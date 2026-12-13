@@ -9,6 +9,7 @@ import { arrivalWindow, money } from "./money";
 import { applyDiscount } from "./discount-math";
 import { findDiscount, redeemDiscount } from "./discounts";
 import { orderConfirmationEmail, sendEmail } from "./email";
+import { siteUrl } from "@/lib/site";
 
 export const checkoutSchema = z.object({
   country: z.string().length(2),
@@ -134,7 +135,7 @@ export const paymentLabel = (o: { paymentMethod: string; paymentStatus: string }
 export async function sendConfirmation(orderId: number) {
   const o = await getOrder(orderId);
   if (!o) return;
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   await sendEmail(await orderConfirmationEmail({
     number: o.number, firstName: o.shippingAddress.firstName, email: o.email, currency: o.currency,
     total: o.total, subtotal: o.subtotal, discount: o.discount, discountCode: o.discountCode, shipping: o.shipping, codFee: o.codFee, paymentLabel: paymentLabel(o),

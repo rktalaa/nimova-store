@@ -4,6 +4,7 @@ import type { OrderStatus } from "@/db/schema";
 import { getOrder } from "./orders";
 import { takeShipped } from "./admin-stock";
 import { orderUpdateEmail, sendEmail, type UpdateKind } from "./email";
+import { siteUrl } from "@/lib/site";
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: "Awaiting payment", placed: "New", confirmed: "Confirmed", packed: "Packed",
@@ -70,7 +71,7 @@ export async function moveOrder(number: string, to: OrderStatus, extra: { carrie
 
   let note = extra.note?.trim().slice(0, 500) || null;
   if (EMAILED.includes(to)) {
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    const site = siteUrl();
     const r = await sendEmail(await orderUpdateEmail(to as UpdateKind, {
       number: o.number, firstName: o.shippingAddress.firstName, email: o.email,
       link: `${site}/orders/${o.id}?t=${o.publicToken}`,

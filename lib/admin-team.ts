@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
 import { GRANTABLE, areasFor, hashPassword, newToken, tokenHash } from "@/lib/admin-auth";
+import { siteUrl } from "@/lib/site";
 
 const SETUP_HOURS = 72;
 export class TeamError extends Error {}
@@ -27,7 +28,7 @@ const cleanAreas = (a: string[]) => [...new Set(a.filter((x) => GRANTABLE.includ
 
 function setupLink(token: string) {
   const host = process.env.ADMIN_HOST;
-  const base = host ? `https://${host}` : (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const base = host ? `https://${host}` : siteUrl();
   return `${base}/admin/setup?token=${token}`;
 }
 const fresh = () => {
