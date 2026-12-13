@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
+import { tidyHtml } from "@/lib/html";
 
 // Shopify's policy addresses (/policies/refund-policy and so on) keep working.
 type Props = { params: Promise<{ handle: string }> };
@@ -23,7 +24,7 @@ export default async function PolicyPage({ params }: Props) {
   return (
     <div className="wrap"><article className="post">
       <h1>{page.title}</h1>
-      <div dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
+      <div className="post-body" dangerouslySetInnerHTML={{ __html: tidyHtml(page.bodyHtml) }} />
     </article></div>
   );
 }

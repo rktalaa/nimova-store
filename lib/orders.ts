@@ -9,6 +9,7 @@ import { arrivalWindow, money } from "./money";
 import { applyDiscount } from "./discount-math";
 import { findDiscount, redeemDiscount } from "./discounts";
 import { orderConfirmationEmail, sendEmail } from "./email";
+import { newOrderAlert } from "./team-alerts";
 import { siteUrl } from "@/lib/site";
 
 export const checkoutSchema = z.object({
@@ -93,7 +94,7 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   await db().insert(t.orderEvents).values({ orderId: order.id, status: order.status });
 
   const saved = { ...order, number };
-  if (input.paymentMethod === "cod") await sendConfirmation(saved.id);
+  if (input.paymentMethod === "cod") { await sendConfirmation(saved.id); await newOrderAlert(saved.id); }
   return saved;
 }
 
@@ -105,6 +106,7 @@ export async function markPaid(orderId: number, paymentIntentId: string) {
   if (order.discountCode) await redeemDiscount(order.discountCode); // paid already, so the order stands even if the code just ran out
   await db().insert(t.orderEvents).values({ orderId, status: "placed", note: "Payment received" });
   await sendConfirmation(orderId);
+  await newOrderAlert(orderId);
 }
 
 export async function markPaymentFailed(orderId: number) {

@@ -179,6 +179,7 @@ export const orders = pgTable("orders", {
   codCollectedAt: timestamp("cod_collected_at", { withTimezone: true }),
   discountCode: text("discount_code"),
   discount: integer("discount").notNull().default(0), // minor units, taken off the subtotal
+  teamAlertedAt: timestamp("team_alerted_at", { withTimezone: true }), // last order alert to the team
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

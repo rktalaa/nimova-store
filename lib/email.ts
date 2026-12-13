@@ -2,13 +2,13 @@ import { money } from "./money";
 import { SAMPLE, fill, wording, type TemplateKey, type Wording } from "./email-templates";
 import { siteUrl } from "@/lib/site";
 
-export type Mail = { to: string; subject: string; html: string; text: string };
+export type Mail = { to: string | string[]; subject: string; html: string; text: string };
 
 /** Sends through Resend when RESEND_API_KEY is set; otherwise prints to the server log. */
 export async function sendEmail(mail: Mail) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.log(`[email not sent: no RESEND_API_KEY] to=${mail.to} subject=${mail.subject}\n${mail.text}`);
+    console.log(`[email not sent: no RESEND_API_KEY] to=${[mail.to].flat().join(",")} subject=${mail.subject}\n${mail.text}`);
     return { sent: false };
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -24,9 +24,9 @@ export async function sendEmail(mail: Mail) {
   return { sent: false, error: message || `Resend answered ${res.status}` };
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function frame(title: string, inner: string) {
+export function frame(title: string, inner: string) {
   return `<!doctype html><html><body style="margin:0;background:#f6f3ee;font-family:Helvetica,Arial,sans-serif;color:#151515">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px">
 <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden">

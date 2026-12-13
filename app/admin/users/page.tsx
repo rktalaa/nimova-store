@@ -10,7 +10,7 @@ const when = (d: Date | null) => (d ? d.toLocaleString("en-GB", { dateStyle: "me
 export default async function Users() {
   const me = await requireAdmin("users");
   const people = await teamList();
-  const tabs = TABS.filter((x) => x.area !== "users").map(({ area, label }) => ({ area, label }));
+  const tabs = TABS.filter((x, i) => x.area !== "users" && TABS.findIndex((y) => y.area === x.area) === i).map(({ area, label }) => ({ area, label: area === "cms" ? "CMS and Journal" : label }));
   return (
     <div className="wrap" style={{ maxWidth: 1100 }}>
       <h1>Users</h1>

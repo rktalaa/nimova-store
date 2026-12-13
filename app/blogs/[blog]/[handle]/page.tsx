@@ -6,6 +6,7 @@ import { db, t } from "@/db";
 import { PostDate } from "@/components/post-date";
 import { ProductCard } from "@/components/product-card";
 import { currentCountry, listProducts } from "@/lib/store";
+import { tidyHtml } from "@/lib/html";
 
 type Props = { params: Promise<{ blog: string; handle: string }> };
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Post({ params }: Props) {
   const { blog, handle } = await params;
   const post = await load(blog, handle);
-  if (!post) notFound();
+  if (!post || !post.publishedAt || post.publishedAt > new Date()) notFound();
   const country = await currentCountry();
   const shop = (await listProducts(country)).slice(2, 4);
   return (
@@ -35,7 +36,7 @@ export default async function Post({ params }: Props) {
         {post.coverUrl && <img className="cov" src={post.coverUrl} alt="" />}
         {/* Post bodies are written by the Nimova team in the admin, so they are trusted HTML. */}
         {post.bodyHtml
-          ? <div className="post-body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
+          ? <div className="post-body" dangerouslySetInnerHTML={{ __html: tidyHtml(post.bodyHtml) }} />
           : post.summary && <p>{post.summary}</p>}
         {shop.length > 0 && (
           <div className="shop-post">

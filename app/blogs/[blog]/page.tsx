@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { db, t } from "@/db";
 import { PostDate } from "@/components/post-date";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Blogs" };
 
 export default async function BlogList({ params }: { params: Promise<{ blog: string }> }) {
   const { blog } = await params;
-  const posts = await db().select().from(t.posts).where(eq(t.posts.blog, blog)).orderBy(desc(t.posts.publishedAt));
+  const posts = await db().select().from(t.posts).where(and(eq(t.posts.blog, blog), lte(t.posts.publishedAt, new Date()))).orderBy(desc(t.posts.publishedAt));
   if (!posts.length) notFound();
   return (
     <section className="band"><div className="wrap">

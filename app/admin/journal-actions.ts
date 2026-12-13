@@ -1,0 +1,59 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, ne } from "drizzle-orm";
+import { z } from "zod";
+import { db, t } from "@/db";
+import { requireAdmin } from "@/lib/admin-auth";
+import { BLOG, journalPost, slugify } from "@/lib/admin-journal";
+import { cleanHtml } from "@/lib/html";
+import { okImageUrl } from "@/lib/upload";
+
+const Post = z.object({
+  id: z.coerce.number().int().min(0),
+  title: z.string().trim().min(1, "Give the post a title.").max(200),
+  handle: z.string().trim().max(90),
+  author: z.string().trim().max(80),
+  summary: z.string().trim().max(500),
+  coverUrl: z.string().trim().max(1000),
+  bodyHtml: z.string().max(500_000, "The post is too long to save in one go."),
+  published: z.enum(["on", ""]).catch(""),
+  date: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a valid date."),
+});
+
+export async function savePostAction(_: string | null, form: FormData): Promise<string | null> {
+  await requireAdmin("cms");
+  const r = Post.safeParse(Object.fromEntries(["id", "title", "handle", "author", "summary", "coverUrl", "bodyHtml", "published", "date"].map((k) => [k, String(form.get(k) ?? "")])));
+  if (!r.success) return r.error.issues[0]?.message ?? "Check the form and try again.";
+  const v = r.data;
+  const handle = slugify(v.handle || v.title);
+  if (!handle) return "The web address needs at least one letter or number.";
+  if (v.coverUrl && !okImageUrl(v.coverUrl)) return "The cover picture must be a link starting with https:// or /.";
+  const d = db();
+  const clash = await d.select({ id: t.posts.id }).from(t.posts).where(and(eq(t.posts.blog, BLOG), eq(t.posts.handle, handle), ne(t.posts.id, v.id)));
+  if (clash.length) return "Another post already uses this web address. Change it under Web address.";
+  const old = v.id ? await journalPost(v.id) : undefined;
+  if (v.id && !old) return "This post was deleted.";
+  const publishedAt = v.published === "on" ? new Date(`${v.date || new Date().toISOString().slice(0, 10)}T08:00:00Z`) : null;
+  const values = { blog: BLOG, handle, title: v.title, author: v.author || null, summary: v.summary || null, coverUrl: v.coverUrl || null, bodyHtml: cleanHtml(v.bodyHtml) || null, publishedAt };
+  let id = v.id;
+  if (old) await d.update(t.posts).set(values).where(eq(t.posts.id, v.id));
+  else id = (await d.insert(t.posts).values(values).returning({ id: t.posts.id }))[0].id;
+  revalidatePath(`/blogs/${BLOG}`);
+  revalidatePath(`/blogs/${BLOG}/${handle}`);
+  if (old && old.handle !== handle) revalidatePath(`/blogs/${BLOG}/${old.handle}`);
+  revalidatePath("/", "layout");
+  redirect(`/admin/journal/${id}?saved=1`);
+}
+
+export async function deletePostAction(form: FormData) {
+  await requireAdmin("cms");
+  const p = await journalPost(Number(form.get("id")) || 0);
+  if (p) {
+    await db().delete(t.posts).where(eq(t.posts.id, p.id));
+    revalidatePath(`/blogs/${BLOG}`);
+    revalidatePath(`/blogs/${BLOG}/${p.handle}`);
+    revalidatePath("/", "layout");
+  }
+  redirect("/admin/journal?deleted=1");
+}

@@ -31,5 +31,16 @@ export function cleanHtml(input: string): string {
     }
     return `<${tag}>`;
   });
-  return s.replace(/<([a-z0-9]+)>\s*<\/\1>/g, (m, t) => (t === "td" || t === "th" ? m : "")).trim();
+  return tidyHtml(s);
+}
+
+// Drops the empty lines that editors leave behind (<p>&nbsp;</p>, <p><br></p>, empty tags), which show as big gaps.
+export function tidyHtml(html: string): string {
+  const blank = "(?:\\s|&nbsp;|&#160;|&#xa0;|\u00a0|<br\\s*\\/?>)*";
+  let s = html;
+  for (let i = 0; i < 3; i++) {
+    s = s.replace(new RegExp(`<(p|h2|h3|h4|strong|em|li|blockquote|span)>${blank}<\\/\\1>`, "gi"), "");
+  }
+  s = s.replace(/(<br\s*\/?>\s*){2,}/gi, "<br>").replace(/<p>\s*<br\s*\/?>/gi, "<p>").replace(/<br\s*\/?>\s*<\/p>/gi, "</p>");
+  return s.trim();
 }

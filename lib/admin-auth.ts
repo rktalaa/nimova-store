@@ -18,20 +18,21 @@ export const TABS = [
   { area: "warehouses", label: "Warehouses", href: "/admin/warehouses" },
   { area: "serviceability", label: "Serviceability", href: "/admin/serviceability" },
   { area: "cms", label: "CMS", href: "/admin/content" },
+  { area: "cms", label: "Journal", href: "/admin/journal" },
   { area: "emails", label: "Emails", href: "/admin/emails" },
   { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
   { area: "users", label: "Users", href: "/admin/users" },
 ] as const;
 export type Area = (typeof TABS)[number]["area"];
 /** Tabs a non-owner can be given. Users stays with owners. */
-export const GRANTABLE = TABS.filter((x) => x.area !== "users").map((x) => x.area) as string[];
+export const GRANTABLE = [...new Set(TABS.filter((x) => x.area !== "users").map((x) => x.area as string))];
 const PRESET: Record<string, string[]> = {
   manager: GRANTABLE,
   ops: ["orders", "inventory"],
   member: ["orders"],
 };
 export const areasFor = (role: string, areas: string[] | null | undefined) =>
-  role === "owner" ? TABS.map((x) => x.area as string) : (areas ?? PRESET[role] ?? []).filter((a) => GRANTABLE.includes(a));
+  role === "owner" ? [...new Set(TABS.map((x) => x.area as string))] : (areas ?? PRESET[role] ?? []).filter((a) => GRANTABLE.includes(a));
 export const can = (a: Admin, area: Area) => a.role === "owner" || (area !== "users" && a.areas.includes(area));
 /** First tab this person can open, for sending them somewhere useful. */
 export const homeFor = (a: Admin) => TABS.find((x) => can(a, x.area))?.href ?? "/admin/login";

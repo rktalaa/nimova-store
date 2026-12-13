@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
+import { tidyHtml } from "@/lib/html";
 
 type Props = { params: Promise<{ handle: string }> };
 
@@ -21,7 +22,7 @@ export default async function ContentPage({ params }: Props) {
   return (
     <div className="wrap"><article className="post">
       <h1>{page.title}</h1>
-      <div dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
+      <div className="post-body" dangerouslySetInnerHTML={{ __html: tidyHtml(page.bodyHtml) }} />
     </article></div>
   );
 }

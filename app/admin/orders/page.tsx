@@ -19,16 +19,21 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   return (
     <div className="wrap">
       <h1>Orders</h1>
+      <div className="stats">
+        {([["placed", "New, to confirm"], ["confirmed", "Confirmed, to pack"], ["packed", "Packed, to ship"], ["shipped", "Out with courier"]] as const).map(([s, label]) => (
+          <Link key={s} href={href(s)}><b>{counts[s] ?? 0}</b><span>{label}</span></Link>
+        ))}
+      </div>
       <div className="chips">
         {TABS.map((s) => (
           <Link key={s || "all"} href={href(s)} className={(sp.status ?? "") === s ? "on" : ""}>
-            {s ? STATUS_LABEL[s] : "All"} ({s ? counts[s] ?? 0 : total})
+            {s ? STATUS_LABEL[s] : "All"} <i>{s ? counts[s] ?? 0 : total}</i>
           </Link>
         ))}
       </div>
-      <form className="row" style={{ gap: 8, marginBottom: 16 }}>
+      <form className="adm-search">
         {sp.status && <input type="hidden" name="status" value={sp.status} />}
-        <input name="q" defaultValue={sp.q} placeholder="Search order number or email" style={{ maxWidth: 360 }} />
+        <input name="q" defaultValue={sp.q} placeholder="Search order number or email" />
         <button className="btn sm">Search</button>
       </form>
       <div className="panel" style={{ overflowX: "auto" }}>

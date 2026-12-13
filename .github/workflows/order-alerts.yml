@@ -1,0 +1,12 @@
+name: Order reminders
+on:
+  schedule:
+    - cron: "7 * * * *" # every hour; the store decides which orders are due
+  workflow_dispatch:
+permissions: {}
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 60 https://www.nimovababy.com/api/cron/order-alerts

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { db, t } from "@/db";
 import { listProducts, type Country } from "@/lib/store";
 import { ProductCard } from "./product-card";
@@ -52,7 +52,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       );
     case "journal": {
       const blog = s(d.blog) || "news";
-      const posts = await db().select().from(t.posts).where(eq(t.posts.blog, blog)).orderBy(desc(t.posts.publishedAt)).limit(4);
+      const posts = await db().select().from(t.posts).where(and(eq(t.posts.blog, blog), lte(t.posts.publishedAt, new Date()))).orderBy(desc(t.posts.publishedAt)).limit(4);
       if (!posts.length) return null;
       const [first, ...rest] = posts;
       return (
