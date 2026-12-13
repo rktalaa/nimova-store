@@ -10,7 +10,7 @@ export function ProductCard({ p, currency, rating }: { p: ProductView; currency:
       <div className={alt2 ? "ph has-alt" : "ph"}>
         {img && <img src={img.url} alt={img.alt ?? p.title} loading="lazy" />}
         {alt2 && <img className="alt" src={alt2.url} alt="" aria-hidden loading="lazy" />}
-        {p.ageFrom && <span className="age">{p.ageFrom}</span>}
+        {p.ageFrom && !p.title.includes(p.ageFrom) && <span className="age">{p.ageFrom}</span>}
       </div>
       <h3>{p.title}</h3>
       {rating && rating.count > 0 && <span className="rv-mini"><Stars value={rating.average} size={13} /> <span>{rating.count}</span></span>}
