@@ -82,15 +82,26 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       return (
         <section className="band"><div className="wrap">
           <div className="row"><h2>{s(d.title)}</h2></div>
-          <div className="rail">{items.map((x, i) => {
-            const tile = x.image
-              ? <><div className="soon-pic"><img src={x.image} alt={x.title} loading="lazy" /></div><span className="soon-name">{x.title}</span></>
-              : <div className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
-                  <span>{x.title}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
-                </div>;
-            return x.href ? <Link key={i} href={x.href} className="soon-item">{tile}</Link> : <div key={i} className="soon-item">{tile}</div>;
-          })}
-          </div>
+          {(() => {
+            const tileFor = (x: typeof items[number], i: number, copy = false) => {
+              const tile = x.image
+                ? <><div className="soon-pic"><img src={x.image} alt={copy ? "" : x.title} loading="lazy" /></div><span className="soon-name">{x.title}</span></>
+                : <div className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
+                    <span>{x.title}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
+                  </div>;
+              const key = `${copy ? "c" : "o"}${i}`;
+              return x.href
+                ? <Link key={key} href={x.href} className="soon-item" aria-hidden={copy || undefined} tabIndex={copy ? -1 : undefined}>{tile}</Link>
+                : <div key={key} className="soon-item" aria-hidden={copy || undefined}>{tile}</div>;
+            };
+            // Five or more slide past on their own, like the old store's strip; fewer sit in a plain row.
+            if (items.length < 5) return <div className="soon-row">{items.map((x, i) => tileFor(x, i))}</div>;
+            return (
+              <div className="marquee" style={{ ["--dur" as string]: `${items.length * 4}s` }}>
+                <div className="marquee-track">{items.map((x, i) => tileFor(x, i))}{items.map((x, i) => tileFor(x, i, true))}</div>
+              </div>
+            );
+          })()}
         </div></section>
       );
     }

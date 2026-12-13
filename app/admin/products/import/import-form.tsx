@@ -13,7 +13,7 @@ export function ImportForm({ currencies, uploads }: { currencies: string[]; uplo
       </label>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input type="checkbox" name="copyImages" defaultChecked={uploads} disabled={!uploads} style={{ width: 18, minHeight: 18 }} />
-        Copy Shopify images into this store, so they keep working after you leave Shopify{!uploads && " (needs a Blob store in Vercel)"}
+        Copy Shopify images into this store, so they keep working after you leave Shopify
       </label>
       <button className="btn" disabled={pending}>{pending ? "Uploading… this can take a minute" : "Upload"}</button>
     </form>

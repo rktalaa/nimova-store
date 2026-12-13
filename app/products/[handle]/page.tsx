@@ -5,6 +5,7 @@ import { ProductCard } from "@/components/product-card";
 import { NotShipping } from "@/components/not-shipping";
 import { arrivalWindow, money } from "@/lib/money";
 import { currentCountry, getProduct, listProducts } from "@/lib/store";
+import { stripeReady } from "@/lib/stripe";
 
 type Props = { params: Promise<{ handle: string }> };
 
@@ -32,7 +33,7 @@ export default async function ProductPage({ params }: Props) {
               <div className="ship">
                 <span>Delivery to <b>{country.name}</b>: arrives <b>{arrivalWindow(country.tatMinDays, country.tatMaxDays)}</b></span>
                 {country.freeShippingOver != null && <span>Free delivery over {money(country.freeShippingOver, country.currency)}, otherwise {money(country.shippingFee, country.currency)}</span>}
-                <span>{country.codEnabled ? "Card, Apple Pay, Google Pay or cash on delivery" : "Card, Apple Pay or Google Pay"}</span>
+                <span>{stripeReady() ? (country.codEnabled ? "Pay by card, Apple Pay, Google Pay or cash on delivery" : "Pay by card, Apple Pay or Google Pay") : country.codEnabled ? "Pay with cash on delivery" : "Payments open soon"}</span>
               </div>
               <AddToCart handle={p.handle} />
             </>

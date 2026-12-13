@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
 import { adminProducts, catalogSetup } from "@/lib/admin-catalog";
 import { minorPerUnit } from "@/lib/money";
-import { uploadsReady } from "@/lib/upload";
+import { blobReady, uploadsReady } from "@/lib/upload";
 import { ProductForm, type FormProduct } from "../product-form";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         {p && p.status === "active" && <Link className="btn alt sm" href={`/products/${p.handle}`} target="_blank">View in store</Link>}
       </div>
       {sp.saved && <p className="off" style={{ background: "#d8efd5" }}>Saved.</p>}
-      <ProductForm init={init} uploads={uploadsReady()} />
+      <ProductForm init={init} uploads={uploadsReady()} videoUploads={blobReady()} />
     </div>
   );
 }

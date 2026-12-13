@@ -33,15 +33,14 @@ export default async function Post({ params }: Props) {
         <h1 style={{ marginTop: 16 }}>{post.title}</h1>
         <p className="date"><PostDate d={post.publishedAt} />{post.author ? ` · ${post.author}` : ""}</p>
         {post.coverUrl && <img className="cov" src={post.coverUrl} alt="" />}
-        {post.summary && <p style={{ fontSize: 19 }}>{post.summary}</p>}
-        {/* Post bodies are written by the Nimova team in Atlas, so they are trusted HTML. */}
+        {/* Post bodies are written by the Nimova team in the admin, so they are trusted HTML. */}
         {post.bodyHtml
-          ? <div dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
-          : <p className="off">The full article moves over from Shopify in the content import.</p>}
+          ? <div className="post-body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
+          : post.summary && <p>{post.summary}</p>}
         {shop.length > 0 && (
-          <div className="ship" style={{ marginTop: 32 }}>
-            <b>Shop the post</b>
-            <div className="grid" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
+          <div className="shop-post">
+            <h2>Shop the post</h2>
+            <div className="shop-post-grid">
               {shop.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} />)}
             </div>
           </div>

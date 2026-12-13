@@ -250,3 +250,15 @@ export const emailTemplates = pgTable("email_templates", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text("updated_by"),
 });
+
+/** Pictures kept in the database, served at /media/<id>/<name>. Used when there is no Blob store,
+ * and for pictures copied from the old Shopify store. `source` is the original link, so a copy runs once. */
+export const media = pgTable("media", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  type: text("type").notNull(),
+  data: text("data").notNull(), // base64
+  bytes: integer("bytes").notNull(),
+  source: text("source").unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

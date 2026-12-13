@@ -12,7 +12,7 @@ export type FormProduct = {
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 
-export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boolean }) {
+export function ProductForm({ init, uploads, videoUploads }: { init: FormProduct; uploads: boolean; videoUploads: boolean }) {
   const [p, setP] = useState(init);
   const [err, act, pending] = useActionState(saveProductAction, null);
   const set = <K extends keyof FormProduct>(k: K, v: FormProduct[K]) => setP((x) => ({ ...x, [k]: v }));
@@ -57,7 +57,7 @@ export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boo
         </div>
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Videos</h3>
-          <p className="date" style={{ marginTop: 0 }}>Shown after the images on the product page.{!uploads && " Video upload turns on once a Blob store is connected in Vercel; YouTube, Vimeo and .mp4 links work now."}</p>
+          <p className="date" style={{ marginTop: 0 }}>Shown after the images on the product page.{!videoUploads && " Video upload turns on once a Blob store is connected in Vercel; YouTube, Vimeo and .mp4 links work now."}</p>
           {p.videos.map((v, i) => (
             <div key={v + i} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10, alignItems: "center", marginBottom: 10 }}>
               <a href={v} target="_blank" rel="noreferrer" style={{ overflowWrap: "anywhere" }}>{v.replace(/^https:\/\//, "").slice(0, 90)}</a>
@@ -67,7 +67,7 @@ export function ProductForm({ init, uploads }: { init: FormProduct; uploads: boo
               </span>
             </div>
           ))}
-          {p.videos.length < 10 && <VideoAdd uploads={uploads} onAdd={(url) => setP((x) => ({ ...x, videos: [...x.videos, url] }))} />}
+          {p.videos.length < 10 && <VideoAdd uploads={videoUploads} onAdd={(url) => setP((x) => ({ ...x, videos: [...x.videos, url] }))} />}
         </div>
       </div>
       <div>
