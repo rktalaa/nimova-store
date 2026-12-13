@@ -135,7 +135,7 @@ export async function sendConfirmation(orderId: number) {
   const o = await getOrder(orderId);
   if (!o) return;
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  await sendEmail(orderConfirmationEmail({
+  await sendEmail(await orderConfirmationEmail({
     number: o.number, firstName: o.shippingAddress.firstName, email: o.email, currency: o.currency,
     total: o.total, subtotal: o.subtotal, discount: o.discount, discountCode: o.discountCode, shipping: o.shipping, codFee: o.codFee, paymentLabel: paymentLabel(o),
     eta: arrivalWindow(o.tatMinDays ?? 1, o.tatMaxDays ?? 3, o.createdAt),

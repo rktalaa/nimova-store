@@ -18,6 +18,7 @@ export const TABS = [
   { area: "warehouses", label: "Warehouses", href: "/admin/warehouses" },
   { area: "serviceability", label: "Serviceability", href: "/admin/serviceability" },
   { area: "cms", label: "CMS", href: "/admin/content" },
+  { area: "emails", label: "Emails", href: "/admin/emails" },
   { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
   { area: "users", label: "Users", href: "/admin/users" },
 ] as const;

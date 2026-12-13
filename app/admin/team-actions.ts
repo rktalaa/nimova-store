@@ -11,7 +11,7 @@ export type TeamResult = { error?: string; link?: string; who?: string; saved?: 
 
 /** Emails the setup link. Shows it on screen only when email isn't set up or the send fails. */
 async function deliver(email: string, name: string, link: string, again: boolean): Promise<TeamResult> {
-  if (emailReady() && (await sendEmail(teamInviteEmail(email, name, link, again)).catch(() => ({ sent: false }))).sent) return { emailedTo: email, who: name };
+  if (emailReady() && (await sendEmail(await teamInviteEmail(email, name, link, again)).catch(() => ({ sent: false }))).sent) return { emailedTo: email, who: name };
   return { link, who: name };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 200);

@@ -1,0 +1,29 @@
+import { requireAdmin } from "@/lib/admin-auth";
+import { emailReady } from "@/lib/email";
+import { TEMPLATES, TEMPLATE_KEYS, wording } from "@/lib/email-templates";
+import { EmailForm } from "./email-form";
+
+export const metadata = { title: "Emails" };
+export const dynamic = "force-dynamic";
+
+const when = (d?: Date) => d ? d.toLocaleString("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
+export default async function Emails() {
+  const admin = await requireAdmin("emails");
+  const rows = await Promise.all(TEMPLATE_KEYS.map(async (key) => ({ key, w: await wording(key) })));
+  const from = process.env.EMAIL_FROM ?? "Nimova <care@nimovababy.com>";
+  return (
+    <div className="wrap" style={{ maxWidth: 980 }}>
+      <h1>Emails</h1>
+      <p className="date">The wording of every email the store sends. Emails go from {from}{emailReady() ? "." : ". Email isn't connected yet, so nothing is sent until RESEND_API_KEY is added in Vercel."} Words in {"{braces}"} are filled in for each email. A test uses made-up order details and whatever is in the boxes, saved or not.</p>
+      {rows.map(({ key, w }) => {
+        const t = TEMPLATES[key];
+        return <EmailForm key={key} t={{
+          key, label: t.label, when: t.when, adds: t.adds, vars: [...t.vars], subject: w.subject, heading: w.heading, body: w.body,
+          edited: w.edited, editedNote: w.edited ? `Edited${w.updatedBy ? ` by ${w.updatedBy}` : ""}${w.updatedAt ? ` on ${when(w.updatedAt)}` : ""}` : "",
+          testTo: admin.email ?? "",
+        }} />;
+      })}
+    </div>
+  );
+}

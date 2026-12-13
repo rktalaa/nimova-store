@@ -1,6 +1,7 @@
 import { money } from "./money";
+import { SAMPLE, fill, wording, type TemplateKey, type Wording } from "./email-templates";
 
-type Mail = { to: string; subject: string; html: string; text: string };
+export type Mail = { to: string; subject: string; html: string; text: string };
 
 /** Sends through Resend when RESEND_API_KEY is set; otherwise prints to the server log. */
 export async function sendEmail(mail: Mail) {
@@ -14,8 +15,12 @@ export async function sendEmail(mail: Mail) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "Nimova <care@nimovababy.com>", ...mail }),
   });
-  if (!res.ok) console.error("Resend failed", res.status, await res.text());
-  return { sent: res.ok };
+  if (res.ok) return { sent: true };
+  const why = (await res.text()).slice(0, 500);
+  console.error("Resend failed", res.status, why);
+  let message = "";
+  try { message = String(JSON.parse(why).message ?? ""); } catch {}
+  return { sent: false, error: message || `Resend answered ${res.status}` };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -30,6 +35,20 @@ function frame(title: string, inner: string) {
 </table></td></tr></table></body></html>`;
 }
 
+const button = (link: string, label: string) =>
+  `<p style="margin:20px 0"><a href="${esc(link)}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${esc(label)}</a></p>`;
+/** Plain text typed in the admin becomes paragraphs: a blank line starts a new one, a single line break stays a line break. */
+const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+
+type Extras = { before?: string; after?: string; textAfter?: string };
+/** One email from its wording, the values for its {words}, and the parts the store adds itself. */
+export function compose(to: string, w: Wording, vars: Record<string, string | null | undefined>, x: Extras = {}): Mail {
+  const subject = fill(w.subject, vars).replace(/\s+/g, " ").trim();
+  const heading = fill(w.heading, vars);
+  const body = fill(w.body, vars);
+  return { to, subject, html: frame(heading, `${x.before ?? ""}${paras(body)}${x.after ?? ""}`), text: `${heading}\n\n${body}${x.textAfter ? `\n\n${x.textAfter}` : ""}` };
+}
+
 export type OrderMail = {
   number: string; firstName: string; email: string; currency: string; total: number; subtotal: number;
   discount?: number; discountCode?: string | null;
@@ -37,66 +56,80 @@ export type OrderMail = {
   items: { title: string; quantity: number; unitPrice: number }[];
 };
 
-export function orderConfirmationEmail(o: OrderMail): Mail {
+function orderTable(o: Pick<OrderMail, "items" | "currency" | "discount" | "discountCode" | "shipping" | "codFee" | "paymentLabel" | "total">) {
   const rows = o.items.map((i) =>
     `<tr><td style="padding:4px 0">${i.quantity} × ${esc(i.title)}</td><td align="right">${money(i.unitPrice * i.quantity, o.currency)}</td></tr>`).join("");
   const line = (label: string, v: number) => `<tr><td style="padding:4px 0;color:#555">${label}</td><td align="right">${money(v, o.currency)}</td></tr>`;
-  const html = frame(`Order ${o.number} is confirmed`, `
-<p>Hi ${esc(o.firstName)}, thanks for shopping with Nimova. We're getting your order ready.</p>
-<table width="100%" style="font-size:14px">${rows}${o.discount ? `<tr><td style="padding:4px 0;color:#555">Discount${o.discountCode ? ` (${esc(o.discountCode)})` : ""}</td><td align="right">−${money(o.discount, o.currency)}</td></tr>` : ""}${line("Delivery", o.shipping)}${o.codFee ? line("Cash on delivery fee", o.codFee) : ""}
-<tr><td style="padding-top:8px;border-top:1px solid #eee;font-weight:600">Total (${esc(o.paymentLabel)})</td><td align="right" style="padding-top:8px;border-top:1px solid #eee;font-weight:600">${money(o.total, o.currency)}</td></tr></table>
-<p style="color:#555">Arrives ${esc(o.eta)}.</p>
-<p><a href="${esc(o.link)}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">View your order</a></p>`);
-  const text = `Order ${o.number} is confirmed.\n${o.items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\nTotal ${money(o.total, o.currency)} (${o.paymentLabel}). Arrives ${o.eta}.\n${o.link}`;
-  return { to: o.email, subject: `Your Nimova order ${o.number}`, html, text };
+  return `<table width="100%" style="font-size:14px;margin:12px 0">${rows}${o.discount ? `<tr><td style="padding:4px 0;color:#555">Discount${o.discountCode ? ` (${esc(o.discountCode)})` : ""}</td><td align="right">−${money(o.discount, o.currency)}</td></tr>` : ""}${line("Delivery", o.shipping)}${o.codFee ? line("Cash on delivery fee", o.codFee) : ""}
+<tr><td style="padding-top:8px;border-top:1px solid #eee;font-weight:600">Total (${esc(o.paymentLabel)})</td><td align="right" style="padding-top:8px;border-top:1px solid #eee;font-weight:600">${money(o.total, o.currency)}</td></tr></table>`;
 }
 
-export function loginCodeEmail(to: string, code: string): Mail {
-  return {
-    to,
-    subject: `Your Nimova sign-in code: ${code}`,
-    html: frame("Your sign-in code", `<p style="font-size:32px;letter-spacing:6px;margin:8px 0">${code}</p><p style="color:#555">It works for 10 minutes. If you didn't ask for it, you can ignore this email.</p>`),
-    text: `Your Nimova sign-in code is ${code}. It works for 10 minutes.`,
-  };
+export function orderConfirmedMail(o: OrderMail, w: Wording): Mail {
+  const vars = { first_name: o.firstName, order_number: o.number, total: money(o.total, o.currency), payment: o.paymentLabel, arrives: o.eta };
+  return compose(o.email, w, vars, {
+    after: orderTable(o) + button(o.link, "View your order"),
+    textAfter: `${o.items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\nTotal ${money(o.total, o.currency)} (${o.paymentLabel}).\n${o.link}`,
+  });
+}
+export async function orderConfirmationEmail(o: OrderMail): Promise<Mail> {
+  return orderConfirmedMail(o, await wording("order_confirmed"));
+}
+
+export function loginCodeMail(to: string, code: string, w: Wording): Mail {
+  return compose(to, w, { code }, { before: `<p style="font-size:32px;letter-spacing:6px;margin:8px 0">${esc(code)}</p>`, textAfter: `Code: ${code}` });
+}
+export async function loginCodeEmail(to: string, code: string): Promise<Mail> {
+  return loginCodeMail(to, code, await wording("login_code"));
 }
 
 export const emailReady = () => !!process.env.RESEND_API_KEY;
 
+export function teamInviteMail(to: string, name: string, link: string, w: Wording): Mail {
+  return compose(to, w, { first_name: name.split(" ")[0] || "there" }, { after: button(link, "Set my password"), textAfter: link });
+}
 /** Invites a team member to set their password for the admin. */
-export function teamInviteEmail(to: string, name: string, link: string, again = false): Mail {
-  const first = name.split(" ")[0] || "there";
-  const intro = again ? "Here's a new link to set your password for the Nimova admin." : "You've been added to the Nimova admin.";
-  return {
-    to,
-    subject: again ? "Your new Nimova admin setup link" : "You're invited to the Nimova admin",
-    html: frame("Set your password", `<p>Hi ${esc(first)},</p><p>${intro} Choose a password to sign in with this email address.</p>
-<p style="margin:24px 0"><a href="${esc(link)}" style="background:#151515;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none">Set my password</a></p>
-<p style="color:#555">The link works once, for 72 hours. If you weren't expecting this, you can ignore this email.</p>`),
-    text: `Hi ${first},\n\n${intro} Choose a password here (works once, for 72 hours):\n${link}`,
-  };
+export async function teamInviteEmail(to: string, name: string, link: string, again = false): Promise<Mail> {
+  const m = teamInviteMail(to, name, link, await wording("team_invite"));
+  return again ? { ...m, subject: `New link: ${m.subject}` } : m;
 }
 
 export type UpdateKind = "shipped" | "delivered" | "cancelled" | "returned";
-
-/** Emails the buyer when their order moves to a stage they should hear about. */
-export function orderUpdateEmail(kind: UpdateKind, o: {
+export type UpdateMail = {
   number: string; firstName: string; email: string; link: string;
   carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null; paidByCard: boolean;
-}): Mail {
-  const track = o.carrier
-    ? `<p>Carrier: ${esc(o.carrier)}${o.trackingNumber ? `, tracking number ${esc(o.trackingNumber)}` : ""}.</p>${o.trackingUrl ? `<p><a href="${esc(o.trackingUrl)}">Track your parcel</a></p>` : ""}`
+};
+const KEY: Record<UpdateKind, TemplateKey> = { shipped: "order_shipped", delivered: "order_delivered", cancelled: "order_cancelled", returned: "order_returned" };
+
+export function orderUpdateMail(kind: UpdateKind, o: UpdateMail, w: Wording): Mail {
+  const refund = !o.paidByCard ? "" : kind === "returned" ? " Your refund goes back to the card you paid with." : " Your card payment will be refunded to the same card.";
+  const track = kind === "shipped" && o.carrier
+    ? `<p style="color:#555">Carrier: ${esc(o.carrier)}${o.trackingNumber ? `, tracking number ${esc(o.trackingNumber)}` : ""}.</p>${o.trackingUrl ? `<p><a href="${esc(o.trackingUrl)}">Track your parcel</a></p>` : ""}`
     : "";
-  const copy: Record<UpdateKind, { title: string; body: string; text: string }> = {
-    shipped: { title: `Order ${o.number} is on its way`, body: `<p>Hi ${esc(o.firstName)}, your order has left our warehouse.</p>${track}`,
-      text: `Your order ${o.number} is on its way.${o.carrier ? ` Carrier: ${o.carrier}${o.trackingNumber ? `, tracking ${o.trackingNumber}` : ""}.` : ""}${o.trackingUrl ? ` Track it: ${o.trackingUrl}` : ""}` },
-    delivered: { title: `Order ${o.number} was delivered`, body: `<p>Hi ${esc(o.firstName)}, your order was delivered. We hope your little one enjoys it.</p>`,
-      text: `Your order ${o.number} was delivered.` },
-    cancelled: { title: `Order ${o.number} was cancelled`, body: `<p>Hi ${esc(o.firstName)}, your order was cancelled.${o.paidByCard ? " Your card payment will be refunded to the same card." : ""} Reply to this email if you have any questions.</p>`,
-      text: `Your order ${o.number} was cancelled.${o.paidByCard ? " Your card payment will be refunded to the same card." : ""}` },
-    returned: { title: `We received your return for ${o.number}`, body: `<p>Hi ${esc(o.firstName)}, we've received your return.${o.paidByCard ? " Your refund goes back to the card you paid with." : ""}</p>`,
-      text: `We received your return for ${o.number}.` },
+  const trackText = kind === "shipped" && o.carrier ? `Carrier: ${o.carrier}${o.trackingNumber ? `, tracking ${o.trackingNumber}` : ""}.${o.trackingUrl ? ` Track it: ${o.trackingUrl}` : ""}\n` : "";
+  return compose(o.email, w, { first_name: o.firstName, order_number: o.number, carrier: o.carrier, tracking_number: o.trackingNumber, refund_note: refund },
+    { after: track + button(o.link, "View your order"), textAfter: `${trackText}${o.link}` });
+}
+/** Emails the buyer when their order moves to a stage they should hear about. */
+export async function orderUpdateEmail(kind: UpdateKind, o: UpdateMail): Promise<Mail> {
+  return orderUpdateMail(kind, o, await wording(KEY[kind]));
+}
+
+/** A sample of any email, with made-up order details, for previews and tests in the admin. */
+export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://nimovababy.com";
+  const order = {
+    number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, currency: "AED", total: 8900, subtotal: 6900, discount: 0, discountCode: null,
+    shipping: 1500, codFee: 1000, paymentLabel: SAMPLE.payment, eta: SAMPLE.arrives, link: `${site}/account`,
+    items: [{ title: "5-Piece Baby Weaning Set", quantity: 1, unitPrice: 6900 }],
   };
-  const c = copy[kind];
-  const html = frame(c.title, `${c.body}<p><a href="${esc(o.link)}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">View your order</a></p>`);
-  return { to: o.email, subject: c.title, html, text: `${c.text}\n${o.link}` };
+  const upd = { number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, link: `${site}/account`, carrier: SAMPLE.carrier, trackingNumber: SAMPLE.tracking_number, trackingUrl: null, paidByCard: true };
+  switch (key) {
+    case "order_confirmed": return orderConfirmedMail(order, w);
+    case "login_code": return loginCodeMail(to, SAMPLE.code, w);
+    case "team_invite": return teamInviteMail(to, "Sara Ahmed", `${site}/admin`, w);
+    case "order_shipped": return orderUpdateMail("shipped", upd, w);
+    case "order_delivered": return orderUpdateMail("delivered", upd, w);
+    case "order_cancelled": return orderUpdateMail("cancelled", upd, w);
+    case "order_returned": return orderUpdateMail("returned", upd, w);
+  }
 }

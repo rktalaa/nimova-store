@@ -71,7 +71,7 @@ export async function moveOrder(number: string, to: OrderStatus, extra: { carrie
   let note = extra.note?.trim().slice(0, 500) || null;
   if (EMAILED.includes(to)) {
     const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-    const r = await sendEmail(orderUpdateEmail(to as UpdateKind, {
+    const r = await sendEmail(await orderUpdateEmail(to as UpdateKind, {
       number: o.number, firstName: o.shippingAddress.firstName, email: o.email,
       link: `${site}/orders/${o.id}?t=${o.publicToken}`,
       carrier: set.carrier ?? o.carrier, trackingNumber: set.trackingNumber ?? o.trackingNumber, trackingUrl: set.trackingUrl ?? o.trackingUrl,

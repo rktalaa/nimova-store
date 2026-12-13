@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
   const code = newCode();
   await db().insert(t.loginCodes).values({ email, codeHash: hashCode(email, code), expiresAt: new Date(Date.now() + 10 * 60_000) });
-  const { sent } = await sendEmail(loginCodeEmail(email, code));
+  const { sent } = await sendEmail(await loginCodeEmail(email, code));
   // Test sites without an email key can show the code, so sign-in can be tried end to end.
   const show = !sent && process.env.SHOW_LOGIN_CODE === "true";
   return NextResponse.json({ ok: true, ...(show ? { testCode: code } : {}) });
