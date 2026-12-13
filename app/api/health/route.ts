@@ -10,5 +10,6 @@ export function GET() {
     adminPassword: !process.env.ADMIN_PASSWORD ? "missing" : process.env.ADMIN_PASSWORD.length >= 12 ? "set" : "too short",
     imageUploads: process.env.BLOB_READ_WRITE_TOKEN ? "set" : "missing",
     adminHost: process.env.ADMIN_HOST ? "set" : "missing",
+    sessionSecret: !process.env.SESSION_SECRET ? "missing" : process.env.SESSION_SECRET.length >= 16 ? "set" : "too short",
   });
 }
