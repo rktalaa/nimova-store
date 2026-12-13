@@ -35,6 +35,7 @@ export default async function Account() {
             {o.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {paymentLabel(o)} · {o.items.map((i) => `${i.quantity} × ${i.title}`).join(", ")}
           </p>
           <OrderStages status={o.status} />
+          {o.status === "delivered" && <Link className="btn alt sm" href={`/review/${o.id}?t=${o.publicToken}`}>Review this order</Link>}
         </div>
       )) : <p>No orders yet. Orders placed with {me.email} show here.</p>}
       <h2 style={{ fontSize: 26, marginTop: 32 }}>Address</h2>

@@ -38,6 +38,7 @@ export default async function OrderPage({ params, searchParams }: {
             <p>Sent with {order.carrier}{order.trackingNumber ? `, tracking number ${order.trackingNumber}` : ""}.{" "}
               {order.trackingUrl && <a href={order.trackingUrl} target="_blank" rel="noreferrer">Track your parcel</a>}</p>
           )}
+          {order.status === "delivered" && <p><Link className="btn" href={`/review/${order.id}?t=${order.publicToken}`}>Review your order</Link></p>}
           <Link className="btn alt" href="/account">See it in My account</Link>
         </>)}
       </div>

@@ -52,6 +52,15 @@ export const TEMPLATES = {
     heading: "We received your return for {order_number}",
     body: "Hi {first_name}, we've received your return.{refund_note}",
   },
+  review_request: {
+    label: "Review request",
+    when: "A few days after an order is delivered, only while review request emails are switched on under Reviews.",
+    adds: "The products they bought and a Rate your order button are added below your text.",
+    vars: ["first_name", "order_number"],
+    subject: "How are you finding your Nimova order?",
+    heading: "How was your order, {first_name}?",
+    body: "Hi {first_name}, we hope your little one is enjoying their new things from order {order_number}.\n\nCould you take a minute to rate what you bought and tell us how the delivery went? Your review helps other parents choose, and helps us get better.",
+  },
   login_code: {
     label: "Sign-in code",
     when: "When a shopper asks for a code to sign in to My account.",

@@ -6,7 +6,7 @@ The admin lives at /admin. It has orders today: an order list by stage, an order
 
 To open the admin, set ADMIN_PASSWORD in Vercel (12 characters or more) and redeploy. Sign in at /admin with no email and that password, then add teammates under Team. Each gets a one-time setup link (72 hours) and their own password. Roles: Owner (everything), Manager (orders, products, home page, countries), Operations (orders only).
 
-For image uploads, connect a Blob store in the Vercel project's Storage tab. Products can be added one by one, or in bulk from a Shopify product export or the store's own CSV template (Products > Import). To run the admin on its own address, add that domain to the Vercel project and set ADMIN_HOST to it. The live admin is at stores.talaabrands.team (a DNS-only CNAME in Cloudflare pointing at Vercel). Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
+For image uploads, connect a Blob store in the Vercel project's Storage tab. Reviews: the Reviews tab holds reviews with words or photos until someone approves them (star-only ratings go live on their own), shows the private delivery and shopping scores, and has the switch for the review request email (off by default). Products can be added one by one, or in bulk from a Shopify product export or the store's own CSV template (Products > Import). To run the admin on its own address, add that domain to the Vercel project and set ADMIN_HOST to it. The live admin is at stores.talaabrands.team (a DNS-only CNAME in Cloudflare pointing at Vercel). Set SELLER_NAME, SELLER_ADDRESS, and SELLER_TRN and VAT_RATE if you are VAT registered, so invoices and labels show the right details.
 
 ## What's here
 
@@ -20,6 +20,7 @@ For image uploads, connect a Blob store in the Vercel project's Storage tab. Pro
 | Cart and checkout: card, Apple Pay, Google Pay (Stripe Payment Element), cash on delivery | `/cart`, `/checkout`, `app/api/checkout` |
 | Order confirmation page and email | `/orders/<id>?t=<token>`, `lib/email.ts` |
 | My account: sign in with an emailed 6-digit code, orders with their stages | `/account` |
+| Ratings and reviews on product pages (breakdown, photos, sort and filter, helpful votes); review form for delivered orders, with private delivery and shopping feedback | `/products/<handle>#reviews`, `/review/<orderId>?t=<token>`, `lib/reviews.ts`, tables `reviews`, `order_feedback` |
 
 Prices are always worked out again on the server from the database, so a changed cart in the browser can't change what is charged. An order paid by card only counts as placed once Stripe's webhook says the payment went through.
 

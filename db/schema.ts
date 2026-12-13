@@ -181,6 +181,7 @@ export const orders = pgTable("orders", {
   discountCode: text("discount_code"),
   discount: integer("discount").notNull().default(0), // minor units, taken off the subtotal
   teamAlertedAt: timestamp("team_alerted_at", { withTimezone: true }), // last order alert to the team
+  reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }), // when we asked the buyer for a review
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -263,4 +264,66 @@ export const media = pgTable("media", {
   bytes: integer("bytes").notNull(),
   source: text("source").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Product reviews. Only buyers whose order was delivered can write one (or they come from the old Judge.me app).
+ * A review with words or photos waits as "pending" until someone approves it in the admin; a star rating with
+ * nothing else goes live straight away.
+ */
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "set null" }),
+  customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  email: text("email"),
+  name: text("name").notNull(), // shown on the site, e.g. "Sara A."
+  country: text("country"),
+  rating: integer("rating").notNull(), // 1-5, the product overall
+  quality: integer("quality"), // 1-5, product quality
+  value: integer("value"), // 1-5, value for money
+  recommend: boolean("recommend"),
+  title: text("title"),
+  body: text("body"),
+  photos: jsonb("photos").$type<string[]>().notNull().default([]),
+  verified: boolean("verified").notNull().default(false), // bought and received through this store
+  status: text("status").notNull().default("pending"), // pending | approved | rejected
+  flags: jsonb("flags").$type<string[]>().notNull().default([]), // why it may need a closer look: link, phone, email, words
+  rejectReason: text("reject_reason"),
+  moderatedBy: text("moderated_by"),
+  moderatedAt: timestamp("moderated_at", { withTimezone: true }),
+  reply: text("reply"), // the store's public answer
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+  helpful: integer("helpful").notNull().default(0),
+  source: text("source").notNull().default("store"), // store | judgeme
+  sourceId: text("source_id").unique(), // for imports, so they run once
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("reviews_product").on(t.productId, t.status),
+  uniqueIndex("reviews_order_product").on(t.orderId, t.productId),
+]);
+
+/** One "helpful" per shopper per review. voter is a hash of the shopper's browser id. */
+export const reviewVotes = pgTable("review_votes", {
+  reviewId: integer("review_id").notNull().references(() => reviews.id, { onDelete: "cascade" }),
+  voter: text("voter").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.reviewId, t.voter] })]);
+
+/** How the order went: delivery and shopping, rated once per order. Only the team sees this. */
+export const orderFeedback = pgTable("order_feedback", {
+  orderId: integer("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
+  delivery: integer("delivery"), // 1-5
+  shopping: integer("shopping"), // 1-5
+  note: text("note"), // anything else they want the team to know
+  handled: boolean("handled").notNull().default(false), // the team has looked at it
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Small store-wide switches edited in the admin. */
+export const storeSettings = pgTable("store_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<unknown>().notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

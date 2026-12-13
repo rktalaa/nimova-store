@@ -115,6 +115,15 @@ export async function orderUpdateEmail(kind: UpdateKind, o: UpdateMail): Promise
   return orderUpdateMail(kind, o, await wording(KEY[kind]));
 }
 
+export type ReviewRequestMail = { number: string; firstName: string; email: string; link: string; items: string[] };
+export function reviewRequestMail(o: ReviewRequestMail, w: Wording): Mail {
+  const list = o.items.length ? `<ul style="padding-left:18px">${o.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
+  return compose(o.email, w, { first_name: o.firstName, order_number: o.number }, { after: list + button(o.link, "Rate your order"), textAfter: `${o.items.join("\n")}\nRate your order: ${o.link}` });
+}
+export async function reviewRequestEmail(o: ReviewRequestMail): Promise<Mail> {
+  return reviewRequestMail(o, await wording("review_request"));
+}
+
 /** A sample of any email, with made-up order details, for previews and tests in the admin. */
 export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
   const site = siteUrl();
@@ -132,5 +141,6 @@ export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
     case "order_delivered": return orderUpdateMail("delivered", upd, w);
     case "order_cancelled": return orderUpdateMail("cancelled", upd, w);
     case "order_returned": return orderUpdateMail("returned", upd, w);
+    case "review_request": return reviewRequestMail({ number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, link: `${site}/account`, items: ["5-Piece Baby Weaning Set"] }, w);
   }
 }
