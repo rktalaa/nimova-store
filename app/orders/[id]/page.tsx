@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { timingSafeEqual } from "node:crypto";
-import { getOrder, paymentLabel } from "@/lib/orders";
+import { getOrder, paymentLabel, syncPayment } from "@/lib/orders";
 import { arrivalWindow, money } from "@/lib/money";
 import { OrderStages } from "@/components/order-stages";
 import { ClearCart } from "./clear-cart";
@@ -15,8 +15,9 @@ export default async function OrderPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; redirect_status?: string }>;
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const order = Number(id) ? await getOrder(Number(id)) : null;
+  let order = Number(id) ? await getOrder(Number(id)) : null;
   if (!order || !sp.t || !same(sp.t, order.publicToken)) notFound();
+  if (await syncPayment(order)) order = (await getOrder(order.id))!;
   const a = order.shippingAddress;
   const eta = arrivalWindow(order.tatMinDays ?? 1, order.tatMaxDays ?? 3, order.createdAt);
   const paid = order.paymentStatus === "paid" || order.paymentMethod === "cod";

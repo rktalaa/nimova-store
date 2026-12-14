@@ -1,3 +1,4 @@
+import { stripe } from "./stripe";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -110,6 +111,16 @@ export async function markPaid(orderId: number, paymentIntentId: string) {
   await db().insert(t.orderEvents).values({ orderId, status: "placed", note: "Payment received" });
   await sendConfirmation(orderId);
   await newOrderAlert(orderId);
+}
+
+/** If the webhook hasn't arrived yet, ask Stripe directly so the shopper's order page is right on return. */
+export async function syncPayment(order: { id: number; paymentMethod: string; paymentStatus: string; stripePaymentIntentId: string | null }) {
+  if (order.paymentMethod !== "stripe" || order.paymentStatus !== "pending" || !order.stripePaymentIntentId) return false;
+  try {
+    const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId);
+    if (pi.status === "succeeded" && Number(pi.metadata?.orderId) === order.id) { await markPaid(order.id, pi.id); return true; }
+  } catch (e) { console.error("payment check failed", e); }
+  return false;
 }
 
 export async function markPaymentFailed(orderId: number) {

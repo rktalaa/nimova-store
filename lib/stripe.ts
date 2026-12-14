@@ -20,4 +20,14 @@ export const publishableKey = () => {
   const k = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY || "";
   return isLive(k) && !liveAllowed() ? "" : k;
 };
-export const stripeReady = () => !!process.env.STRIPE_SECRET_KEY && !!publishableKey();
+const mode = (k: string | undefined) => (!k ? null : /_live_/.test(k) ? "live" : /_test_/.test(k) ? "test" : null);
+/** Both keys must be from the same Stripe mode (both test or both live); a mixed pair can't take payments. */
+export const keysMatch = () => {
+  const s = mode(process.env.STRIPE_SECRET_KEY);
+  return !!s && s === mode(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY);
+};
+const secretUsable = () => { const k = process.env.STRIPE_SECRET_KEY; return !!k && (!isLive(k) || liveAllowed()); };
+/** Card payments show only when both keys are set, match, and live keys are allowed. */
+export const stripeReady = () => secretUsable() && !!publishableKey() && keysMatch();
+/** The publishable key for the checkout page, or "" while card payments are off. */
+export const checkoutKey = () => (stripeReady() ? publishableKey() : "");
