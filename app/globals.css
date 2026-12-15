@@ -575,3 +575,23 @@ a.split-link:hover .btn,a.hero-link:hover .btn{filter:brightness(1.12)}
 .ho{cursor:pointer}
 .ho-stretch::after{content:"";position:absolute;inset:0;z-index:3}
 .ho .ho-code{position:relative;z-index:4}
+
+/* Sale banner, shorter (Raman, 15 Dec): about half the screen on desktop and phone, like the earlier banners.
+   The pictures are sized by height so the banner's height stays fixed whatever the photos' shapes. */
+.ho-in{padding-top:clamp(20px,2.6vw,36px);padding-bottom:clamp(20px,2.6vw,36px);gap:clamp(16px,3vw,48px)}
+.ho h1{font-size:clamp(30px,3.4vw,46px);max-width:18ch;margin-bottom:14px}
+.ho-deal{padding:10px 22px 12px;margin-bottom:16px}
+.ho-deal b{font-size:clamp(34px,4vw,52px)}
+.ho-deal span{font-size:15px}
+.ho-pic{aspect-ratio:auto;height:clamp(240px,36vh,360px)}
+.ho-pic.ho-merge img{height:100%;width:auto;max-width:72%;object-fit:contain}
+.ho-merge .m1{right:2%;left:auto;top:0;bottom:auto;width:auto}
+.ho-merge .m2{left:0;right:auto;bottom:0;top:auto;height:72%;width:auto}
+@media(max-width:760px){
+  .ho-in{gap:10px;padding:12px 16px 18px}
+  .ho-pic{height:150px}
+  .ho-merge .m1{right:4%;top:0;width:auto}
+  .ho-merge .m2{left:4%;bottom:0;top:auto;height:78%;width:auto}
+  .ho h1{font-size:25px;max-width:none;margin-bottom:10px}
+  .ho-deal{padding:8px 16px 10px;margin-bottom:12px}.ho-deal b{font-size:32px}.ho-deal span{font-size:13.5px}
+}

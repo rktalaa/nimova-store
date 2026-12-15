@@ -116,6 +116,23 @@ async function eyebrow() {
   console.log("Sale banner top line updated.");
 }
 
+const MARK7 = "home_hero_shorter_dec15c";
+/** Seventh pass (Raman, 15 Dec: "too much text"): the sale banner drops its top line and its small paragraph,
+ *  keeping the headline, the 20% badge, the button and the code. Once, only while it still has the top line set above. */
+async function lessText() {
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK7}`);
+  if (done) return;
+  const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero")));
+  for (const h of heroes) if (h.data.eyebrow === EYEBROW) {
+    const data = { ...h.data, eyebrow: "", text: "" };
+    await d.update(t.cmsBlocks).set({ data }).where(eq(t.cmsBlocks.id, h.id));
+    await logBlock(h, data, "took the top line and small paragraph off the sale banner (Raman, 15 Dec)");
+  }
+  await d.insert(t.storeSettings).values({ key: MARK7, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log("Sale banner text cut down.");
+}
+
 async function productImage(handle: string, nth: number) {
   const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
   if (!p) return "";
@@ -127,7 +144,7 @@ async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
-  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); await festivalBack(); await eyebrow(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); await festivalBack(); await eyebrow(); await lessText(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
 
   const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
   const hero = blocks.find((b) => b.type === "hero");
