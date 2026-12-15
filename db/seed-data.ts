@@ -2,7 +2,7 @@
 // Prices outside AED, and all delivery settings, are SAMPLES to replace in Atlas.
 
 export const COUNTRIES = [
-  { code: "AE", name: "United Arab Emirates", currency: "AED", enabled: true, warehouseCode: "DXB-01", tatMinDays: 1, tatMaxDays: 3, shippingFee: 1500, freeShippingOver: 10000, codEnabled: true, codFee: 1000, sortOrder: 1 },
+  { code: "AE", name: "United Arab Emirates", currency: "AED", enabled: true, warehouseCode: "DXB-01", tatMinDays: 1, tatMaxDays: 3, shippingFee: 1500, freeShippingOver: 4900, codEnabled: true, codFee: 1000, sortOrder: 1 },
   { code: "SA", name: "Saudi Arabia", currency: "SAR", enabled: true, warehouseCode: "DXB-01", tatMinDays: 3, tatMaxDays: 5, shippingFee: 2500, freeShippingOver: 20000, codEnabled: true, codFee: 1500, sortOrder: 2 },
   { code: "US", name: "United States", currency: "USD", enabled: true, warehouseCode: "DXB-01", tatMinDays: 7, tatMaxDays: 12, shippingFee: 1500, freeShippingOver: 6000, codEnabled: false, codFee: 0, sortOrder: 3 },
   { code: "IN", name: "India", currency: "INR", enabled: false, warehouseCode: null, tatMinDays: 0, tatMaxDays: 0, shippingFee: 0, freeShippingOver: null, codEnabled: false, codFee: 0, sortOrder: 4 },
