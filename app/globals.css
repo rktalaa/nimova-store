@@ -595,3 +595,24 @@ a.split-link:hover .btn,a.hero-link:hover .btn{filter:brightness(1.12)}
   .ho h1{font-size:25px;max-width:none;margin-bottom:10px}
   .ho-deal{padding:8px 16px 10px;margin-bottom:12px}.ho-deal b{font-size:32px}.ho-deal span{font-size:13.5px}
 }
+
+/* Sale banner, bigger photos (Raman, 15 Dec): the photos fill the banner's height and sit behind the text,
+   fading out where the text covers them. The banner keeps about half the screen height. */
+.ho-in{position:relative;min-height:clamp(320px,46vh,460px)}
+.ho-t{position:relative;z-index:2}
+.ho-pic.ho-merge{position:absolute;top:0;bottom:0;right:0;left:36%;height:auto;margin:0;pointer-events:none}
+.ho-pic.ho-merge img{max-width:none;
+  -webkit-mask-image:linear-gradient(to right,rgba(0,0,0,.3),#000 50%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%);
+  mask-image:linear-gradient(to right,rgba(0,0,0,.3),#000 50%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.ho-pic.ho-merge .m1{height:106%;top:-3%;right:-2%;bottom:auto;left:auto;width:auto}
+.ho-pic.ho-merge .m2{height:86%;left:0;bottom:-2%;top:auto;right:auto;width:auto}
+@media(max-width:760px){
+  .ho-in{min-height:0;padding:148px 16px 18px}
+  .ho-pic.ho-merge{left:0;right:0;top:0;bottom:auto;height:250px}
+  .ho-pic.ho-merge img{
+    -webkit-mask-image:linear-gradient(to bottom,#000 50%,rgba(0,0,0,.28) 88%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 50%,rgba(0,0,0,.28) 88%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%)}
+  .ho-pic.ho-merge .m1{height:100%;top:0;right:-3%}
+  .ho-pic.ho-merge .m2{height:76%;left:-2%;top:12%;bottom:auto}
+}
