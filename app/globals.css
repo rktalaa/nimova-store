@@ -608,11 +608,11 @@ a.split-link:hover .btn,a.hero-link:hover .btn{filter:brightness(1.12)}
 .ho-pic.ho-merge .m1{height:106%;top:-3%;right:-2%;bottom:auto;left:auto;width:auto}
 .ho-pic.ho-merge .m2{height:86%;left:0;bottom:-2%;top:auto;right:auto;width:auto}
 @media(max-width:760px){
-  .ho-in{min-height:0;padding:148px 16px 18px}
-  .ho-pic.ho-merge{left:0;right:0;top:0;bottom:auto;height:250px}
+  .ho-in{min-height:0;padding:178px 16px 18px}
+  .ho-pic.ho-merge{left:0;right:0;top:0;bottom:auto;height:330px}
   .ho-pic.ho-merge img{
-    -webkit-mask-image:linear-gradient(to bottom,#000 50%,rgba(0,0,0,.28) 88%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%);
-    mask-image:linear-gradient(to bottom,#000 50%,rgba(0,0,0,.28) 88%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%)}
-  .ho-pic.ho-merge .m1{height:100%;top:0;right:-3%}
-  .ho-pic.ho-merge .m2{height:76%;left:-2%;top:12%;bottom:auto}
+    -webkit-mask-image:linear-gradient(to bottom,#000 44%,rgba(0,0,0,.25) 78%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 44%,rgba(0,0,0,.25) 78%),radial-gradient(ellipse 50% 50% at 50% 55%,#000 74%,transparent 100%)}
+  .ho-pic.ho-merge .m1{height:100%;top:-4%;right:-10%}
+  .ho-pic.ho-merge .m2{height:84%;left:-10%;top:0;bottom:auto}
 }
