@@ -74,6 +74,32 @@ async function bowlBannerPhoto() {
   console.log("Suction bowl banner photo updated.");
 }
 
+const MARK5 = "home_hero_festival_back_dec15";
+/** Fifth pass (Raman's yes, 15 Dec): the main banner had been changed to a plain photo banner in the admin on 14 or 15 Dec.
+ *  Brings the festival sale banner back as it was on 13 Dec, once, and only if the shared banner isn't already the sale look. */
+async function festivalBack() {
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK5}`);
+  if (done) return;
+  const bowlImage = await productImage("3-in-1-baby-bowl", 0);
+  const cutleryImage = await productImage("firsthold-spoon-fork", 0);
+  const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero"), isNull(t.cmsBlocks.country)));
+  for (const h of heroes) {
+    if (h.data.style === "offer" || !bowlImage) continue;
+    const data = {
+      style: "offer", eyebrow: "Festival sale", title: TITLE,
+      highlight: "Flat 20% off", highlightSub: "your first order",
+      text: "Feeding essentials for your little one's first bites. Cash on delivery, delivered to your door.",
+      code: "NIMOVA", ctaLabel: "Shop the sale", ctaHref: "/collections/all",
+      image: bowlImage, image2: cutleryImage, mobileImage: "",
+    };
+    await d.update(t.cmsBlocks).set({ data, enabled: true }).where(eq(t.cmsBlocks.id, h.id));
+    await logBlock(h, data, "brought the festival sale banner back (Raman's yes, 15 Dec)");
+  }
+  await d.insert(t.storeSettings).values({ key: MARK5, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log("Festival sale banner brought back.");
+}
+
 async function productImage(handle: string, nth: number) {
   const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
   if (!p) return "";
@@ -85,7 +111,7 @@ async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
-  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); await festivalBack(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
 
   const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
   const hero = blocks.find((b) => b.type === "hero");
