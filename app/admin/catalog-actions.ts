@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { CatalogError, importProducts, saveProduct, type ImportResult } from "@/lib/admin-catalog";
 import { toMinor } from "@/lib/money";
 import { UploadError, uploadImage } from "@/lib/upload";
+import { logActivity, productSnapshot } from "@/lib/activity";
 
 /** The product form sends one JSON payload with prices in normal units (AED 49, not 4900). */
 const payloadSchema = z.object({
@@ -23,10 +24,11 @@ const n = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Nu
 const orNull = (s: string) => s.trim() || null;
 
 export async function saveProductAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("products");
+  const me = await requireAdmin("products");
   let id: number;
   try {
     const p = payloadSchema.parse(JSON.parse(String(form.get("payload") ?? "{}")));
+    const before = p.id ? await productSnapshot(p.id) : undefined;
     const prices: Record<string, { amount: number; compareAt: number | null }> = {};
     for (const [c, v] of Object.entries(p.prices)) {
       const a = n(v.amount);
@@ -46,6 +48,9 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
       videos: p.videos.map((v) => v.trim()).filter(Boolean),
     });
     id = saved.id;
+    const after = await productSnapshot(id);
+    await logActivity(me, { area: "products", action: saved.created ? "added" : "edited", entity: `Product ${after?.handle ?? id}`,
+      summary: `${saved.created ? "Added" : "Edited"} product ${after?.title ?? p.title}`, before, after });
   } catch (e) {
     if (e instanceof z.ZodError) return e.issues.map((x) => x.message).join(" ");
     if (e instanceof CatalogError) return e.message;
@@ -57,11 +62,14 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
 }
 
 export async function uploadImageAction(form: FormData): Promise<{ url?: string; error?: string }> {
-  await requireAdmin("products");
+  const me = await requireAdmin("products");
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose an image first." };
   try {
-    return { url: await uploadImage(file, String(form.get("folder") ?? "images").replace(/[^a-z]/g, "") || "images") };
+    const folder = String(form.get("folder") ?? "images").replace(/[^a-z]/g, "") || "images";
+    const url = await uploadImage(file, folder);
+    await logActivity(me, { area: "media", action: "uploaded", entity: file.name.slice(0, 200), summary: `Uploaded a picture (${file.name.slice(0, 120)}) to ${folder}`, after: { url, bytes: file.size } });
+    return { url };
   } catch (e) {
     if (e instanceof UploadError) return { error: e.message };
     console.error(e);
@@ -70,13 +78,16 @@ export async function uploadImageAction(form: FormData): Promise<{ url?: string;
 }
 
 export async function importAction(_: ImportResult | { error: string } | null, form: FormData): Promise<ImportResult | { error: string }> {
-  await requireAdmin("products");
+  const me = await requireAdmin("products");
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose a CSV file first." };
   if (file.size > 3 * 1024 * 1024) return { error: "The file must be under 3 MB." };
   const cur = String(form.get("currency") ?? "AED").toUpperCase();
   if (!/^[A-Z]{3}$/.test(cur)) return { error: "Pick the currency of the Shopify prices." };
   const res = await importProducts(await file.text(), { shopifyCurrency: cur, copyImages: form.get("copyImages") === "on" });
+  if (res.created.length || res.updated.length)
+    await logActivity(me, { area: "products", action: "imported", entity: file.name.slice(0, 200),
+      summary: `Imported products from ${file.name.slice(0, 120)}: ${res.created.length} added, ${res.updated.length} updated`, after: { created: res.created, updated: res.updated } });
   revalidatePath("/admin/products");
   return res;
 }

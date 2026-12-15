@@ -4,6 +4,10 @@
 // so later edits made in the admin are never undone.
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, t } from "./index";
+import { logSystem } from "./activity";
+
+const logBlock = (b: { id: number; type: string; data: Record<string, unknown> }, after: Record<string, unknown>, why: string) =>
+  logSystem({ area: "home", action: "edited", entity: `Home ${b.type === "hero" ? "main banner" : b.type} #${b.id}`, summary: `Build script: ${why}`, before: b.data, after });
 
 const MARK = "home_banners_dec13";
 const MARK2 = "home_hero_title_dec13b";
@@ -16,7 +20,10 @@ async function retitle() {
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK2}`);
   if (done) return;
   const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero")));
-  for (const h of heroes) if (h.data.title === OLD_TITLE) await d.update(t.cmsBlocks).set({ data: { ...h.data, title: TITLE } }).where(eq(t.cmsBlocks.id, h.id));
+  for (const h of heroes) if (h.data.title === OLD_TITLE) {
+    await d.update(t.cmsBlocks).set({ data: { ...h.data, title: TITLE } }).where(eq(t.cmsBlocks.id, h.id));
+    await logBlock(h, { ...h.data, title: TITLE }, "changed the sale banner headline");
+  }
   await d.insert(t.storeSettings).values({ key: MARK2, value: true, updatedBy: "build" }).onConflictDoNothing();
   console.log("Sale banner headline updated.");
 }
@@ -35,7 +42,10 @@ async function mixPicture() {
     const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero")));
     for (const h of heroes) {
       if (h.data.style === "offer" && (!h.data.image || h.data.image === setImage) && !h.data.image2)
+      {
         await d.update(t.cmsBlocks).set({ data: { ...h.data, image: bowlImage, image2: cutleryImage } }).where(eq(t.cmsBlocks.id, h.id));
+        await logBlock(h, { ...h.data, image: bowlImage, image2: cutleryImage }, "set the sale banner pictures to the bowl and spoon mix");
+      }
     }
   }
   await d.insert(t.storeSettings).values({ key: MARK3, value: true, updatedBy: "build" }).onConflictDoNothing();
@@ -55,7 +65,10 @@ async function bowlBannerPhoto() {
     const banners = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "banner")));
     for (const b of banners)
       if (b.data.ctaHref === "/products/3-in-1-baby-bowl" && (!b.data.image || b.data.image === oldImage))
+      {
         await d.update(t.cmsBlocks).set({ data: { ...b.data, image: newImage } }).where(eq(t.cmsBlocks.id, b.id));
+        await logBlock(b, { ...b.data, image: newImage }, "changed the suction bowl banner photo");
+      }
   }
   await d.insert(t.storeSettings).values({ key: MARK4, value: true, updatedBy: "build" }).onConflictDoNothing();
   console.log("Suction bowl banner photo updated.");
@@ -78,17 +91,22 @@ async function main() {
   const hero = blocks.find((b) => b.type === "hero");
   const setImage = await productImage("mealtime-starter-set", 0);
   if (hero) {
-    await d.update(t.cmsBlocks).set({ data: {
+    const data = {
       style: "offer", eyebrow: "Festival sale", title: TITLE,
       highlight: "Flat 20% off", highlightSub: "your first order",
       text: "Feeding essentials for your little one's first bites. Cash on delivery, delivered to your door.",
       code: "NIMOVA", ctaLabel: "Shop the sale", ctaHref: "/collections/all",
       image: setImage || String(hero.data.image ?? ""), mobileImage: "",
-    } }).where(eq(t.cmsBlocks.id, hero.id));
+    };
+    await d.update(t.cmsBlocks).set({ data }).where(eq(t.cmsBlocks.id, hero.id));
+    await logBlock(hero, data, "turned the main banner into the festival sale banner");
   }
   const bowl = blocks.find((b) => b.type === "banner" && b.data.ctaHref === "/products/3-in-1-baby-bowl");
   const bowlImage = await productImage("3-in-1-baby-bowl", 2);
-  if (bowl && bowlImage) await d.update(t.cmsBlocks).set({ data: { ...bowl.data, image: bowlImage } }).where(eq(t.cmsBlocks.id, bowl.id));
+  if (bowl && bowlImage) {
+    await d.update(t.cmsBlocks).set({ data: { ...bowl.data, image: bowlImage } }).where(eq(t.cmsBlocks.id, bowl.id));
+    await logBlock(bowl, { ...bowl.data, image: bowlImage }, "gave the suction bowl banner a product photo");
+  }
 
   await d.insert(t.storeSettings).values({ key: MARK, value: true, updatedBy: "build" }).onConflictDoNothing();
   await d.insert(t.storeSettings).values({ key: MARK2, value: true, updatedBy: "build" }).onConflictDoNothing();

@@ -3,6 +3,7 @@
 // Shopify text ({{ … }}, {% … %} or "Shopify") or doesn't exist yet. Edits made in the admin are never replaced.
 import { eq } from "drizzle-orm";
 import { db, t } from "./index";
+import { logSystem } from "./activity";
 import { NEW_POLICIES } from "./policy-text";
 
 const leftovers = (html: string) => /\{\{|\{%|shopify/i.test(html);
@@ -19,6 +20,8 @@ async function main() {
     const values = { title: p.title, bodyHtml: p.body, updatedAt: new Date() };
     if (row) await d.update(t.pages).set(values).where(eq(t.pages.handle, p.handle));
     else await d.insert(t.pages).values({ handle: p.handle, ...values });
+    await logSystem({ area: "pages", action: row ? "edited" : "added", entity: p.handle, summary: `Build script: replaced Shopify wording in ${p.title}`,
+      before: row ? { title: row.title, body: row.bodyHtml } : undefined, after: { title: p.title, body: p.body } });
     console.log(`[policies] replaced ${p.handle}`);
   }
 }

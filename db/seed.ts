@@ -3,6 +3,7 @@
 // Safe to run again: it updates rows that already exist and never touches orders or customers.
 import { sql } from "drizzle-orm";
 import { db, t } from "./index";
+import { logSystem } from "./activity";
 import { COUNTRIES, FULL_POSTS, HOME_BLOCKS, PAGES, POSTS, PRODUCTS } from "./seed-data";
 
 async function main() {
@@ -48,6 +49,7 @@ async function main() {
   await d.delete(t.cmsBlocks).where(sql`${t.cmsBlocks.page} = 'home' and ${t.cmsBlocks.country} is null`);
   await d.insert(t.cmsBlocks).values(HOME_BLOCKS.map((b, i) => ({ page: "home", position: (i + 1) * 10, type: b.type, data: b.data })));
 
+  await logSystem({ area: "home", action: "seeded", entity: "Starter content", summary: `Build script: filled an empty store with starter content (${PRODUCTS.length} products, ${HOME_BLOCKS.length} home blocks, ${PAGES.length} pages)` });
   console.log(`Seeded ${COUNTRIES.length} countries, ${PRODUCTS.length} products, ${POSTS.length} posts, ${PAGES.length} pages, ${HOME_BLOCKS.length} home blocks.`);
 }
 

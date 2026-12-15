@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { BLOG, journalPost, slugify } from "@/lib/admin-journal";
 import { cleanHtml } from "@/lib/html";
 import { okImageUrl } from "@/lib/upload";
+import { logActivity } from "@/lib/activity";
 
 const Post = z.object({
   id: z.coerce.number().int().min(0),
@@ -22,7 +23,7 @@ const Post = z.object({
 });
 
 export async function savePostAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("cms");
+  const me = await requireAdmin("cms");
   const r = Post.safeParse(Object.fromEntries(["id", "title", "handle", "author", "summary", "coverUrl", "bodyHtml", "published", "date"].map((k) => [k, String(form.get(k) ?? "")])));
   if (!r.success) return r.error.issues[0]?.message ?? "Check the form and try again.";
   const v = r.data;
@@ -39,6 +40,9 @@ export async function savePostAction(_: string | null, form: FormData): Promise<
   let id = v.id;
   if (old) await d.update(t.posts).set(values).where(eq(t.posts.id, v.id));
   else id = (await d.insert(t.posts).values(values).returning({ id: t.posts.id }))[0].id;
+  const keep = (x: Partial<typeof values>) => ({ title: x.title, handle: x.handle, author: x.author, summary: x.summary, coverUrl: x.coverUrl, published: x.publishedAt ?? null, body: x.bodyHtml });
+  await logActivity(me, { area: "journal", action: old ? "edited" : "added", entity: `Post ${handle}`, summary: `${old ? "Edited" : "Added"} journal post ${v.title}`,
+    before: old ? keep(old) : undefined, after: keep(values) });
   revalidatePath(`/blogs/${BLOG}`);
   revalidatePath(`/blogs/${BLOG}/${handle}`);
   if (old && old.handle !== handle) revalidatePath(`/blogs/${BLOG}/${old.handle}`);
@@ -47,10 +51,11 @@ export async function savePostAction(_: string | null, form: FormData): Promise<
 }
 
 export async function deletePostAction(form: FormData) {
-  await requireAdmin("cms");
+  const me = await requireAdmin("cms");
   const p = await journalPost(Number(form.get("id")) || 0);
   if (p) {
     await db().delete(t.posts).where(eq(t.posts.id, p.id));
+    await logActivity(me, { area: "journal", action: "deleted", entity: `Post ${p.handle}`, summary: `Deleted journal post ${p.title}`, before: { title: p.title, body: p.bodyHtml } });
     revalidatePath(`/blogs/${BLOG}`);
     revalidatePath(`/blogs/${BLOG}/${p.handle}`);
     revalidatePath("/", "layout");

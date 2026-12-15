@@ -4,6 +4,7 @@
 // the coming-soon row only when none of its items has a picture. Edits made in the admin are never replaced.
 import { and, eq, sql } from "drizzle-orm";
 import { db, t } from "./index";
+import { logSystem } from "./activity";
 
 const CDN = process.env.SHOPIFY_FILES_URL || "https://cdn.shopify.com/s/files/1/0760/9067/1239/files/";
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
@@ -93,6 +94,7 @@ async function main() {
     if (urls.length < Math.ceil(files.length / 2)) { console.log(`  ${handle}: only ${urls.length} of ${files.length} copied, left as it was`); continue; }
     await d.delete(t.productImages).where(eq(t.productImages.productId, p.id));
     await d.insert(t.productImages).values(urls.map((url, position) => ({ productId: p.id, url, alt: p.title, position })));
+    await logSystem({ area: "products", action: "edited", entity: `Product ${handle}`, summary: `Build script: copied ${urls.length} photos for ${handle} from Shopify`, before: { images: imgs.map((x) => x.url) }, after: { images: urls } });
     console.log(`  ${handle}: ${urls.length} photos from Shopify`);
     changed++;
   }
@@ -108,6 +110,7 @@ async function main() {
     }
     if (next.length < 6) { console.log(`  coming soon: only ${next.length} pictures copied, left as it was`); continue; }
     await d.update(t.cmsBlocks).set({ data: { ...b.data, items: next } }).where(eq(t.cmsBlocks.id, b.id));
+    await logSystem({ area: "home", action: "edited", entity: `Home coming soon row #${b.id}`, summary: `Build script: copied ${next.length} coming soon pictures from Shopify`, before: b.data, after: { ...b.data, items: next } });
     console.log(`  coming soon: ${next.length} pictures from Shopify`);
     changed++;
   }

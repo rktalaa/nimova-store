@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
+import { writeActivity } from "@/db/activity";
 import { GRANTABLE, areasFor, hashPassword, newToken, tokenHash } from "@/lib/admin-auth";
 import { siteUrl } from "@/lib/site";
 
@@ -94,5 +95,6 @@ export async function completeSetup(token: string, pw: string, again: string) {
   await db().update(t.adminUsers)
     .set({ passwordHash: hashPassword(pw), setupTokenHash: null, setupExpiresAt: null, sessionVersion: u.sessionVersion + 1 })
     .where(eq(t.adminUsers.id, u.id));
+  await writeActivity({ actorName: u.name, actorEmail: u.email, area: "team", action: "password set", entity: u.email, summary: "Set their admin password from the setup link" });
   return u.email;
 }

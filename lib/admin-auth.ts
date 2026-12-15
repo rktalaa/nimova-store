@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
+import { writeActivity } from "@/db/activity";
 
 export const ADMIN_COOKIE = "nimova_admin";
 const HOURS = 12;
@@ -23,6 +24,7 @@ export const TABS = [
   { area: "emails", label: "Emails", href: "/admin/emails" },
   { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
   { area: "users", label: "Users", href: "/admin/users" },
+  { area: "users", label: "Activity", href: "/admin/activity" }, // owners only: the log of every admin change
 ] as const;
 export type Area = (typeof TABS)[number]["area"];
 /** Tabs a non-owner can be given. Users stays with owners. */
@@ -74,11 +76,13 @@ export async function signIn(email: string, pw: string): Promise<string | null> 
   const master = adminPassword();
   if (!email) {
     if (!master || !same(sha(pw), sha(master))) return null;
+    await writeActivity({ actorName: "Owner (master key)", area: "sign-in", action: "signed in", summary: "Signed in to the admin with the master key" });
     return `0.${exp}.${sign(0, exp, sha(master))}`;
   }
   const [u] = await db().select().from(t.adminUsers).where(eq(t.adminUsers.email, email.toLowerCase().trim()));
   if (!u || u.disabled || !u.passwordHash || !checkHash(pw, u.passwordHash)) return null;
   await db().update(t.adminUsers).set({ lastSignInAt: new Date() }).where(eq(t.adminUsers.id, u.id));
+  await writeActivity({ actorName: u.name, actorEmail: u.email, area: "sign-in", action: "signed in", summary: "Signed in to the admin" });
   return `${u.id}.${exp}.${sign(u.id, exp, String(u.sessionVersion))}`;
 }
 

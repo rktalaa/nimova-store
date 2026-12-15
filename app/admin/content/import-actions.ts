@@ -5,6 +5,7 @@ import { db, t } from "@/db";
 import { requireAdmin } from "@/lib/admin-auth";
 import { cleanHtml } from "@/lib/html";
 import { copyToMedia } from "@/lib/media";
+import { logActivity } from "@/lib/activity";
 
 const handle = z.string().trim().min(1).max(200).regex(/^[a-z0-9][a-z0-9-]*$/);
 const Payload = z.object({
@@ -29,7 +30,7 @@ async function localPictures(html: string, name: string) {
 }
 
 export async function importShopifyContent(json: string): Promise<{ ok: boolean; message: string }> {
-  await requireAdmin("cms");
+  const me = await requireAdmin("cms");
   let data: z.infer<typeof Payload>;
   try {
     data = Payload.parse(JSON.parse(json));
@@ -53,6 +54,9 @@ export async function importShopifyContent(json: string): Promise<{ ok: boolean;
     await d.insert(t.pages).values({ handle: p.key, title: p.title, bodyHtml: body })
       .onConflictDoUpdate({ target: t.pages.handle, set: { title: p.title, bodyHtml: body } });
   }
+  await logActivity(me, { area: "pages", action: "imported", entity: "Shopify content",
+    summary: `Imported from Shopify: ${data.posts.length} journal posts, ${data.pages.length} pages, ${data.policies.length} policies`,
+    after: { posts: data.posts.map((p) => p.handle), pages: data.pages.map((p) => p.handle), policies: data.policies.map((p) => p.handle) } });
   revalidatePath("/", "layout");
   return { ok: true, message: `Imported ${data.posts.length} journal posts, ${data.pages.length} pages and ${data.policies.length} policies.` };
 }

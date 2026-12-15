@@ -332,3 +332,20 @@ export const storeSettings = pgTable("store_settings", {
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Activity log: one row for every change made in the admin (who, when, what, and the values before and after),
+ * plus changes made by the build scripts, which show as "system". Rows are only ever added, never edited.
+ */
+export const activityLog = pgTable("activity_log", {
+  id: serial("id").primaryKey(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  actorEmail: text("actor_email"), // empty for the master owner key and for system
+  actorName: text("actor_name").notNull(), // the person's name, or "system" for build scripts
+  area: text("area").notNull(), // home, products, discounts, pages, journal, settings, team, inventory, warehouses, reviews, emails, orders, media, sign-in
+  action: text("action").notNull(), // edited, added, deleted, moved, ...
+  entity: text("entity"), // what was changed, e.g. "Home block #3 (hero)" or a product's web address
+  summary: text("summary").notNull(),
+  before: jsonb("before").$type<unknown>(),
+  after: jsonb("after").$type<unknown>(),
+}, (t) => [index("activity_log_at").on(t.at), index("activity_log_area").on(t.area, t.at)]);

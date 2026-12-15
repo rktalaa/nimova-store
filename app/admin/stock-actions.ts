@@ -3,16 +3,22 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
 import { saveWarehouse, setOnHand } from "@/lib/admin-stock";
+import { and, eq } from "drizzle-orm";
+import { db, t } from "@/db";
+import { logActivity } from "@/lib/activity";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
 
 export async function saveWarehouseAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("warehouses");
+  const me = await requireAdmin("warehouses");
+  const [had] = await db().select().from(t.warehouses).where(eq(t.warehouses.code, str(form, "code").toUpperCase()));
   try {
-    await saveWarehouse({
+    const code = await saveWarehouse({
       code: str(form, "code"), name: str(form, "name"), country: str(form, "country"), city: str(form, "city"),
       address: str(form, "address"), contact: str(form, "contact"), active: form.get("active") === "on",
     });
+    const [now] = await db().select().from(t.warehouses).where(eq(t.warehouses.code, code));
+    await logActivity(me, { area: "warehouses", action: had ? "edited" : "added", entity: `Warehouse ${code}`, summary: `${had ? "Edited" : "Added"} warehouse ${code}`, before: had, after: now });
   } catch (e) {
     if (e instanceof z.ZodError) return e.issues.map((x) => x.message).join(" ");
     throw e;
@@ -26,6 +32,7 @@ export async function saveCountsAction(_: string | null, form: FormData): Promis
   const me = await requireAdmin("inventory");
   const reason = str(form, "reason").slice(0, 120) || `Count by ${me.name}`;
   let changed = 0;
+  const counts: { product: string; warehouse: string; from: number; to: number }[] = [];
   for (const [k, v] of form.entries()) {
     const m = /^q:(\d+):([A-Z0-9-]{2,20})$/.exec(k);
     if (!m) continue;
@@ -33,8 +40,17 @@ export async function saveCountsAction(_: string | null, form: FormData): Promis
     if (raw === "") continue;
     const n = Number(raw);
     if (!Number.isFinite(n) || n < 0 || n > 10_000_000) return `${raw} isn't a stock count. Use whole numbers from 0.`;
-    if (await setOnHand(Number(m[1]), m[2], Math.round(n), reason === `Count by ${me.name}` ? reason : `${reason} (by ${me.name})`)) changed++;
+    const [cur] = await db().select({ onHand: t.inventory.onHand }).from(t.inventory).where(and(eq(t.inventory.productId, Number(m[1])), eq(t.inventory.warehouseCode, m[2])));
+    if (await setOnHand(Number(m[1]), m[2], Math.round(n), reason === `Count by ${me.name}` ? reason : `${reason} (by ${me.name})`)) {
+      changed++;
+      const [p] = await db().select({ handle: t.products.handle }).from(t.products).where(eq(t.products.id, Number(m[1])));
+      counts.push({ product: p?.handle ?? m[1], warehouse: m[2], from: cur?.onHand ?? 0, to: Math.round(n) });
+    }
   }
+  if (counts.length)
+    await logActivity(me, { area: "inventory", action: "counted", entity: counts.length === 1 ? `${counts[0].product} at ${counts[0].warehouse}` : `${counts.length} stock counts`,
+      summary: `Changed stock: ${counts.slice(0, 5).map((c) => `${c.product} at ${c.warehouse} ${c.from} to ${c.to}`).join("; ")}${counts.length > 5 ? `, and ${counts.length - 5} more` : ""}`,
+      before: Object.fromEntries(counts.map((c) => [`${c.product} @ ${c.warehouse}`, c.from])), after: Object.fromEntries(counts.map((c) => [`${c.product} @ ${c.warehouse}`, c.to])) });
   revalidatePath("/admin/inventory");
   return changed ? `saved:${changed}` : "saved:0";
 }

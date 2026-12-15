@@ -9,6 +9,12 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { addBlock, countryCopy, deleteBlock, getBlock, moveBlock, saveBlock } from "@/lib/admin-content";
 import { okImageUrl } from "@/lib/upload";
 import { toMinor } from "@/lib/money";
+import { logActivity } from "@/lib/activity";
+
+const KIND: Record<string, string> = { hero: "main banner", banner: "banner", products: "product row", values: "values strip", journal: "journal row", soon: "coming soon row" };
+type Blk = { id: number; type: string; position: number; country: string | null; enabled: boolean; data: Record<string, unknown> };
+const blockName = (b: Pick<Blk, "id" | "type" | "country">) => `Home ${KIND[b.type] ?? b.type} #${b.id}${b.country ? ` (${b.country} only)` : ""}`;
+const snap = (b: Pick<Blk, "data" | "country" | "enabled" | "position">) => ({ ...b.data, country: b.country ?? "all", shown: b.enabled, position: b.position });
 
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const okHref = (h: string) => h === "" || /^\/[^/]/.test(h) || /^https:\/\//.test(h);
@@ -46,7 +52,7 @@ function clean(type: string, d: Record<string, unknown>): Record<string, unknown
 }
 
 export async function saveBlockAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("cms");
+  const me = await requireAdmin("cms");
   const id = Number(form.get("id"));
   const b = await getBlock(id);
   if (!b) return "This block was deleted.";
@@ -55,20 +61,42 @@ export async function saveBlockAction(_: string | null, form: FormData): Promise
   const cleaned = clean(b.type, data);
   if (typeof cleaned === "string") return cleaned;
   const country = str(form.get("country"), 2).toUpperCase() || null;
-  await saveBlock(id, cleaned, country, form.get("enabled") === "on");
+  const enabled = form.get("enabled") === "on";
+  await saveBlock(id, cleaned, country, enabled);
+  await logActivity(me, { area: "home", action: "edited", entity: blockName({ ...b, country }), summary: `Edited ${blockName({ ...b, country })}`,
+    before: snap(b), after: snap({ data: cleaned, country, enabled, position: b.position }) });
   revalidatePath("/", "layout");
   redirect(`/admin/content/${id}?saved=1`);
 }
 
 export async function blockListAction(form: FormData) {
-  await requireAdmin("cms");
+  const me = await requireAdmin("cms");
   const id = Number(form.get("id"));
   const op = String(form.get("op"));
-  if (op === "up" || op === "down") await moveBlock(id, op === "up" ? -1 : 1);
-  else if (op === "delete") await deleteBlock(id);
-  else if (op === "toggle") { const b = await getBlock(id); if (b) await saveBlock(id, b.data, b.country, !b.enabled); }
-  else if (op === "add") { const b = await addBlock(String(form.get("type"))); redirect(`/admin/content/${b.id}`); }
-  else if (op === "copy") { const c = await countryCopy(id, String(form.get("country")).toUpperCase().slice(0, 2)); if (c) redirect(`/admin/content/${c.id}`); }
+  const b = op === "add" ? undefined : await getBlock(id);
+  if (op === "up" || op === "down") {
+    await moveBlock(id, op === "up" ? -1 : 1);
+    if (b) await logActivity(me, { area: "home", action: "moved", entity: blockName(b), summary: `Moved ${blockName(b)} ${op} the home page` });
+  } else if (op === "delete") {
+    await deleteBlock(id);
+    if (b) await logActivity(me, { area: "home", action: "deleted", entity: blockName(b), summary: `Deleted ${blockName(b)}`, before: snap(b) });
+  } else if (op === "toggle") {
+    if (b) {
+      await saveBlock(id, b.data, b.country, !b.enabled);
+      await logActivity(me, { area: "home", action: b.enabled ? "hidden" : "shown", entity: blockName(b), summary: `${b.enabled ? "Hid" : "Showed"} ${blockName(b)}`,
+        before: { shown: b.enabled }, after: { shown: !b.enabled } });
+    }
+  } else if (op === "add") {
+    const nb = await addBlock(String(form.get("type")));
+    await logActivity(me, { area: "home", action: "added", entity: blockName(nb as Blk), summary: `Added ${blockName(nb as Blk)}`, after: snap(nb as Blk) });
+    redirect(`/admin/content/${nb.id}`);
+  } else if (op === "copy") {
+    const c = await countryCopy(id, String(form.get("country")).toUpperCase().slice(0, 2));
+    if (c) {
+      await logActivity(me, { area: "home", action: "added", entity: blockName(c as Blk), summary: `Made a country copy: ${blockName(c as Blk)}${b ? `, from ${blockName(b)}` : ""}`, after: snap(c as Blk) });
+      redirect(`/admin/content/${c.id}`);
+    }
+  }
   revalidatePath("/", "layout");
 }
 
@@ -83,7 +111,7 @@ const FIELD: Record<string, string> = {
 };
 
 export async function saveCountryAction(_: string | null, form: FormData): Promise<string | null> {
-  await requireAdmin("serviceability");
+  const me = await requireAdmin("serviceability");
   const f = (k: string) => String(form.get(k) ?? "").trim();
   const num = (k: string) => (f(k) === "" ? null : Number(f(k)));
   const parsed = countrySchema.safeParse({
@@ -114,10 +142,15 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
     shippingFee: toMinor(c.shippingFee, c.currency), freeShippingOver: c.freeShippingOver == null ? null : toMinor(c.freeShippingOver, c.currency),
     codEnabled: c.codEnabled, codUntilCards: c.codUntilCards, codFee: toMinor(c.codFee, c.currency), sortOrder: c.sortOrder,
   };
-  const [had] = await db().select({ code: t.countries.code }).from(t.countries).where(eq(t.countries.code, c.code));
+  const [had] = await db().select().from(t.countries).where(eq(t.countries.code, c.code));
+  const oldRoutes = had ? await db().select().from(t.shipRoutes).where(eq(t.shipRoutes.country, c.code)) : [];
   if (had) await db().update(t.countries).set(row).where(eq(t.countries.code, c.code));
   else await db().insert(t.countries).values({ code: c.code, ...row });
   await saveRoutes(c.code, routes);
+  const shipsFrom = (rs: { warehouseCode: string; tatMinDays: number; tatMaxDays: number }[]) => rs.map((r) => `${r.warehouseCode} ${r.tatMinDays}-${r.tatMaxDays} days`).join(", ");
+  const { code: _c, ...oldRow } = had ?? { code: "" };
+  await logActivity(me, { area: "settings", action: had ? "edited" : "added", entity: `Country ${c.code}`, summary: `${had ? "Edited" : "Added"} delivery settings for ${c.name} (${c.code})`,
+    before: had ? { ...oldRow, shipsFrom: shipsFrom(oldRoutes) } : undefined, after: { ...row, shipsFrom: shipsFrom(routes) } });
   revalidatePath("/", "layout");
   return "saved";
 }

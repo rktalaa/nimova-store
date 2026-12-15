@@ -7,6 +7,7 @@ import { ADMIN_COOKIE, adminCookieOptions, requireAdmin, signIn } from "@/lib/ad
 import { AdminError, addNote, markCashCollected, moveOrder, setOrderWarehouse } from "@/lib/admin-orders";
 import { sendConfirmation } from "@/lib/orders";
 import { orderByNumber } from "@/lib/admin-orders";
+import { logActivity } from "@/lib/activity";
 
 export async function login(_: string | null, form: FormData) {
   const email = String(form.get("email") ?? "").trim().slice(0, 200);
@@ -48,6 +49,10 @@ export async function orderAction(_: string | null, form: FormData): Promise<str
     if (e instanceof AdminError) return e.message;
     throw e;
   }
+  const what: Record<string, string> = { move: `Moved order ${number} to ${str(form, "to")}`, cash: `Marked cash collected on order ${number}`,
+    warehouse: `Set order ${number} to ship from ${str(form, "warehouseCode")}`, note: `Added a note to order ${number}`, resend: `Resent the confirmation for order ${number}` };
+  await logActivity(me, { area: "orders", action: action === "move" ? "moved" : action, entity: `Order ${number}`, summary: what[action] ?? `${action} on order ${number}`,
+    after: action === "note" ? { note: str(form, "note") } : action === "move" ? { status: str(form, "to"), carrier: str(form, "carrier") || undefined, trackingNumber: str(form, "trackingNumber") || undefined } : undefined });
   revalidatePath(`/admin/orders/${number}`);
   return null;
 }
