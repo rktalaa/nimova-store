@@ -585,13 +585,13 @@ a.split-link:hover .btn,a.hero-link:hover .btn{filter:brightness(1.12)}
 .ho-deal span{font-size:15px}
 .ho-pic{aspect-ratio:auto;height:clamp(240px,36vh,360px)}
 .ho-pic.ho-merge img{height:100%;width:auto;max-width:72%;object-fit:contain}
-.ho-merge .m1{right:2%;left:auto;top:0;bottom:auto;width:auto}
-.ho-merge .m2{left:0;right:auto;bottom:0;top:auto;height:72%;width:auto}
+.ho-pic.ho-merge .m1{right:2%;left:auto;top:0;bottom:auto;width:auto}
+.ho-pic.ho-merge .m2{left:0;right:auto;bottom:0;top:auto;height:72%;width:auto}
 @media(max-width:760px){
   .ho-in{gap:10px;padding:12px 16px 18px}
   .ho-pic{height:150px}
-  .ho-merge .m1{right:4%;top:0;width:auto}
-  .ho-merge .m2{left:4%;bottom:0;top:auto;height:78%;width:auto}
+  .ho-pic.ho-merge .m1{right:4%;top:0;width:auto}
+  .ho-pic.ho-merge .m2{left:4%;bottom:0;top:auto;height:78%;width:auto}
   .ho h1{font-size:25px;max-width:none;margin-bottom:10px}
   .ho-deal{padding:8px 16px 10px;margin-bottom:12px}.ho-deal b{font-size:32px}.ho-deal span{font-size:13.5px}
 }
