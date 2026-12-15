@@ -100,6 +100,22 @@ async function festivalBack() {
   console.log("Festival sale banner brought back.");
 }
 
+const MARK6 = "home_hero_eyebrow_dec15b";
+const EYEBROW = "Get additional 20% off this festival season"; // Raman's words, 15 Dec, in place of "Festival sale"
+/** Sixth pass: the sale banner's small top line uses Raman's wording, once, only if it still says "Festival sale". */
+async function eyebrow() {
+  const d = db();
+  const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK6}`);
+  if (done) return;
+  const heroes = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), eq(t.cmsBlocks.type, "hero")));
+  for (const h of heroes) if (h.data.eyebrow === "Festival sale") {
+    await d.update(t.cmsBlocks).set({ data: { ...h.data, eyebrow: EYEBROW } }).where(eq(t.cmsBlocks.id, h.id));
+    await logBlock(h, { ...h.data, eyebrow: EYEBROW }, "changed the sale banner's top line (Raman's words, 15 Dec)");
+  }
+  await d.insert(t.storeSettings).values({ key: MARK6, value: true, updatedBy: "build" }).onConflictDoNothing();
+  console.log("Sale banner top line updated.");
+}
+
 async function productImage(handle: string, nth: number) {
   const [p] = await db().select({ id: t.products.id }).from(t.products).where(eq(t.products.handle, handle));
   if (!p) return "";
@@ -111,7 +127,7 @@ async function main() {
   try { process.loadEnvFile(".env.local"); } catch { /* use the shell's environment */ }
   const d = db();
   const [done] = await d.select({ key: t.storeSettings.key }).from(t.storeSettings).where(sql`${t.storeSettings.key} = ${MARK}`);
-  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); await festivalBack(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
+  if (done) { await retitle(); await mixPicture(); await bowlBannerPhoto(); await festivalBack(); await eyebrow(); console.log("Home banners were refreshed before; leaving them as the admin has them."); return; }
 
   const blocks = await d.select().from(t.cmsBlocks).where(and(eq(t.cmsBlocks.page, "home"), isNull(t.cmsBlocks.country))).orderBy(asc(t.cmsBlocks.position));
   const hero = blocks.find((b) => b.type === "hero");
