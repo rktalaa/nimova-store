@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
-import { PerfProbe } from "@/components/perf-probe";
 import { siteUrl } from "@/lib/site";
 
 const head = Barlow({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-head" });
@@ -25,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${head.variable} ${body.variable}`}>
       <body>
         <CartProvider>{children}</CartProvider>
-        <PerfProbe />
+        
       </body>
     </html>
   );
