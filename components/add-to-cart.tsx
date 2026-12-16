@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./cart";
 import { videoEmbed } from "@/lib/video";
+import { optimized } from "@/lib/img";
 
 export function AddToCart({ handle, price }: { handle: string; price?: React.ReactNode }) {
   const { add } = useCart();
@@ -52,7 +53,7 @@ export function Gallery({ images, videos = [], title }: { images: { url: string;
         const dx = e.changedTouches[0].clientX - x0.current; x0.current = null;
         if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
       }}>
-        {it?.kind === "image" && <img src={it.url} alt={it.alt ?? title} />}
+        {it?.kind === "image" && <img key={it.url} {...optimized(it.url, "(max-width: 820px) 100vw, 640px")} alt={it.alt ?? title} fetchPriority={i === 0 ? "high" : undefined} />}
         {items.length > 1 && <>
           <button type="button" className="gal-nav prev" aria-label="Previous photo" onClick={() => step(-1)}>‹</button>
           <button type="button" className="gal-nav next" aria-label="Next photo" onClick={() => step(1)}>›</button>
@@ -65,7 +66,7 @@ export function Gallery({ images, videos = [], title }: { images: { url: string;
       {items.length > 1 && (
         <div className="thumbs">{items.map((x, n) => (
           <button type="button" key={x.url + n} className={n === i ? "on" : ""} onClick={() => setI(n)} aria-label={x.kind === "video" ? `Play video ${n - images.length + 1}` : `Show photo ${n + 1}`}>
-            {x.kind === "image" ? <img src={x.url} alt="" /> : <span className="vthumb" aria-hidden>▶</span>}
+            {x.kind === "image" ? <img {...optimized(x.url, "96px")} alt="" loading="lazy" /> : <span className="vthumb" aria-hidden>▶</span>}
           </button>
         ))}</div>
       )}

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { refreshStore } from "@/lib/refresh-store";
 import { timingSafeEqual } from "node:crypto";
 import { db, t } from "@/db";
 import { displayName, reviewFlags, reviewableItems } from "@/lib/reviews";
@@ -63,7 +64,7 @@ export async function submitReviewAction(_: ReviewResult, form: FormData): Promi
   if (toSave.length) await db().insert(t.reviews).values(toSave).onConflictDoNothing();
   if (feedback) await db().insert(t.orderFeedback).values({ orderId: o.id, delivery, shopping, note: note || null }).onConflictDoNothing();
   // Reviews that went straight live show on their product pages now.
-  for (const p of data.products) if (p.handle) revalidatePath(`/products/${p.handle}`);
+  refreshStore();
   revalidatePath(`/review/${o.id}`);
   return { ok: true, live: toSave.filter((r) => r.status === "approved").length, waiting: toSave.filter((r) => r.status === "pending").length, feedback };
 }

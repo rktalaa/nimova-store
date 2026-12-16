@@ -3,6 +3,8 @@ import type { Review, Summary } from "@/lib/reviews";
 import { SORTS } from "@/lib/reviews";
 import { HelpfulButton } from "./review-helpful";
 import { Stars } from "./stars";
+import { ReviewWrite } from "./review-write";
+import { optimized } from "@/lib/img";
 export { Stars };
 
 /** The short line under a product title: stars, average and how many ratings, linking down to the reviews. */
@@ -23,9 +25,8 @@ const COUNTRY: Record<string, string> = { AE: "United Arab Emirates", SA: "Saudi
 type Filter = { sort?: string; stars?: number; photos?: boolean };
 
 /** The whole reviews section on a product page: summary, breakdown, photos, filters and the list. */
-export function ProductReviews({ handle, s, list, f, write }: {
-  handle: string; s: Summary; list: Review[]; f: Filter;
-  write: { link?: string; reviewed?: boolean; bought: boolean; signedIn: boolean };
+export function ProductReviews({ productId, handle, s, list, f }: {
+  productId: number; handle: string; s: Summary; list: Review[]; f: Filter;
 }) {
   const q = (x: Filter) => {
     const p = new URLSearchParams();
@@ -64,19 +65,13 @@ export function ProductReviews({ handle, s, list, f, write }: {
               </div>
             )}
           </>) : <p className="date" style={{ margin: 0 }}>No ratings yet. Reviews come only from customers who bought this product and received it.</p>}
-          <div className="rv-write">
-            <h3>Share your thoughts</h3>
-            {write.link ? (<><p className="date">You bought this. Tell other parents how it went.</p><Link className="btn alt" href={write.link}>Write a review</Link></>)
-              : write.reviewed ? <p className="date">Thanks, you&apos;ve already reviewed this product.</p>
-              : write.signedIn ? <p className="date">You can review this product once an order with it has been delivered to you.</p>
-              : <p className="date">Bought it? <Link href="/account/login">Sign in</Link> to review it once it&apos;s delivered, or use the link in your delivery email.</p>}
-          </div>
+          <ReviewWrite productId={productId} />
         </div>
         <div className="rv-main">
           {allPhotos.length > 0 && !filtered && (
             <div className="rv-photos">
               <h3>Customer photos</h3>
-              <div>{allPhotos.map((p, i) => <a key={i} href={`#review-${p.id}`}><img src={p.url} alt="Photo from a customer review" loading="lazy" /></a>)}</div>
+              <div>{allPhotos.map((p, i) => <a key={i} href={`#review-${p.id}`}><img {...optimized(p.url, "120px")} alt="Photo from a customer review" loading="lazy" /></a>)}</div>
             </div>
           )}
           {s.count > 0 && (
@@ -112,7 +107,7 @@ export function ReviewCard({ r, preview }: { r: Review; preview?: boolean }) {
         <p className="rv-sub">{r.quality ? <span>Quality <Stars value={r.quality} size={12} /></span> : null}{r.value ? <span>Value <Stars value={r.value} size={12} /></span> : null}</p>
       )}
       {r.body && <p className="rv-body">{r.body}</p>}
-      {r.photos.length > 0 && <div className="rv-pics">{r.photos.map((u) => <a key={u} href={u} target="_blank" rel="noopener"><img src={u} alt="Photo from this review" loading="lazy" /></a>)}</div>}
+      {r.photos.length > 0 && <div className="rv-pics">{r.photos.map((u) => <a key={u} href={u} target="_blank" rel="noopener"><img {...optimized(u, "120px")} alt="Photo from this review" loading="lazy" /></a>)}</div>}
       {r.reply && <div className="rv-reply"><b>Reply from Nimova</b><p>{r.reply}</p></div>}
       {!preview && r.body && <HelpfulButton id={r.id} count={r.helpful} />}
     </article>

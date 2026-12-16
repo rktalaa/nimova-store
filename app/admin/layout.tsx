@@ -4,6 +4,9 @@ import { TABS, can, currentAdmin } from "@/lib/admin-auth";
 import { logout } from "./actions";
 import { AdminTabs, Denied } from "./admin-tabs";
 
+/** Admin pages always read fresh data. */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | nimova admin" }, robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

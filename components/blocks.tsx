@@ -6,14 +6,16 @@ import { ProductCard } from "./product-card";
 import { PostDate } from "./post-date";
 import { CopyCode } from "./header-bits";
 import { siteOffer } from "@/lib/discounts";
+import { optimized } from "@/lib/img";
 
 type Block = { id: number; type: string; data: Record<string, unknown> };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 /** The block's picture, swapped for its phone picture on small screens when one is uploaded. */
-function Pic({ d, lazy }: { d: Record<string, unknown>; lazy?: boolean }) {
-  const img = <img src={s(d.image) || s(d.mobileImage)} alt="" loading={lazy ? "lazy" : undefined} />;
+function Pic({ d, lazy, sizes = "100vw" }: { d: Record<string, unknown>; lazy?: boolean; sizes?: string }) {
+  const img = <img {...optimized(s(d.image) || s(d.mobileImage), sizes)} alt="" loading={lazy ? "lazy" : undefined} fetchPriority={lazy ? undefined : "high"} />;
   if (!s(d.mobileImage)) return img;
-  return <picture><source media="(max-width: 760px)" srcSet={s(d.mobileImage)} />{img}</picture>;
+  const m = optimized(s(d.mobileImage), "100vw");
+  return <picture><source media="(max-width: 760px)" srcSet={m.srcSet ?? m.src} sizes={m.sizes} />{img}</picture>;
 }
 const ic = (d: string) => <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 /** Simple line icons for the values row, used in turn. */
@@ -50,8 +52,8 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
               </div>
             </div>
             {s(d.image) && s(d.image2)
-              ? <div className="ho-pic ho-merge"><img className="m1" src={s(d.image)} alt="" /><img className="m2" src={s(d.image2)} alt="" /></div>
-              : (s(d.image) || s(d.mobileImage)) && <div className="ho-pic"><Pic d={d} /></div>}
+              ? <div className="ho-pic ho-merge"><img className="m1" {...optimized(s(d.image), "(max-width: 760px) 100vw, 50vw")} alt="" fetchPriority="high" /><img className="m2" {...optimized(s(d.image2), "(max-width: 760px) 100vw, 50vw")} alt="" /></div>
+              : (s(d.image) || s(d.mobileImage)) && <div className="ho-pic"><Pic d={d} sizes="(max-width: 760px) 100vw, 50vw" /></div>}
           </div></section>
         );
       }
@@ -84,12 +86,12 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       return (
         s(d.ctaHref) ? (
           <Link className={`split split-link ${s(d.tone)} ${d.flip ? "flip" : ""}`} href={s(d.ctaHref)}>
-            <Pic d={d} lazy />
+            <Pic d={d} lazy sizes="(max-width: 760px) 100vw, 55vw" />
             <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p>{s(d.ctaLabel) && <span className="btn">{s(d.ctaLabel)}</span>}</div>
           </Link>
         ) : (
           <div className={`split ${s(d.tone)} ${d.flip ? "flip" : ""}`}>
-            <Pic d={d} lazy />
+            <Pic d={d} lazy sizes="(max-width: 760px) 100vw, 55vw" />
             <div className="t"><h2>{s(d.title)}</h2><p>{s(d.text)}</p></div>
           </div>
         )
@@ -110,13 +112,13 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
           <div className="row"><h2>{s(d.title)}</h2><Link className="more" href={`/blogs/${blog}`}>Read the journal <span aria-hidden>→</span></Link></div>
           <div className="journal">
             <Link className="feat" href={`/blogs/${blog}/${first.handle}`}>
-              {first.coverUrl && <img src={first.coverUrl} alt="" />}
+              {first.coverUrl && <img {...optimized(first.coverUrl, "(max-width: 760px) 100vw, 600px")} alt="" loading="lazy" />}
               <h3 style={{ marginTop: 14, fontSize: 26, fontWeight: 400 }}>{first.title}</h3>
               <p className="date"><PostDate d={first.publishedAt} /></p><p>{first.summary}</p>
             </Link>
             <div className="side">{rest.map((p) => (
               <Link key={p.id} href={`/blogs/${blog}/${p.handle}`}>
-                {p.coverUrl && <img src={p.coverUrl} alt="" />}
+                {p.coverUrl && <img {...optimized(p.coverUrl, "200px")} alt="" loading="lazy" />}
                 <div><h3 style={{ fontSize: 18, fontFamily: "var(--font-body)" }}>{p.title}</h3><span className="date"><PostDate d={p.publishedAt} /></span></div>
               </Link>))}
             </div>
@@ -135,7 +137,7 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
           {(() => {
             const tileFor = (x: typeof items[number], i: number, copy = false) => {
               const tile = x.image
-                ? <><div className="soon-pic"><img src={x.image} alt={copy ? "" : x.title} loading="lazy" /></div><span className="soon-name">{x.title}</span></>
+                ? <><div className="soon-pic"><img {...optimized(x.image, "(max-width: 760px) 50vw, 300px")} alt={copy ? "" : x.title} loading="lazy" /></div><span className="soon-name">{x.title}</span></>
                 : <div className="soon" style={{ background: SOON_COLOURS[i % SOON_COLOURS.length] }}>
                     <span>{x.title}<small style={{ display: "block", font: "13px var(--font-body)", marginTop: 8 }}>Coming soon</small></span>
                   </div>;

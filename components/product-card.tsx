@@ -2,14 +2,15 @@ import Link from "next/link";
 import type { ProductView } from "@/lib/store";
 import { Price } from "./price";
 import { Stars } from "./stars";
+import { optimized } from "@/lib/img";
 
 export function ProductCard({ p, currency, rating }: { p: ProductView; currency: string; rating?: { average: number; count: number } }) {
   const [img, alt2] = p.images;
   return (
     <Link className="card" href={`/products/${p.handle}`}>
       <div className={alt2 ? "ph has-alt" : "ph"}>
-        {img && <img src={img.url} alt={img.alt ?? p.title} loading="lazy" />}
-        {alt2 && <img className="alt" src={alt2.url} alt="" aria-hidden loading="lazy" />}
+        {img && <img {...optimized(img.url, "(max-width: 760px) 50vw, 320px")} alt={img.alt ?? p.title} loading="lazy" />}
+        {alt2 && <img className="alt" {...optimized(alt2.url, "(max-width: 760px) 50vw, 320px")} alt="" aria-hidden loading="lazy" />}
         {p.ageFrom && !p.title.includes(p.ageFrom) && <span className="age">{p.ageFrom}</span>}
       </div>
       <h3>{p.title}</h3>

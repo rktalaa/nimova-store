@@ -3,9 +3,11 @@ import { db, t } from "@/db";
 import { writeActivity, type ActivityEntry } from "@/db/activity";
 import type { Admin } from "@/lib/admin-auth";
 import { money } from "@/lib/money";
+import { refreshStore } from "@/lib/refresh-store";
 
-/** Logs a change made by a signed-in admin. */
+/** Logs a change made by a signed-in admin, and clears the cached shop pages so the change shows at once. */
 export function logActivity(who: Admin | { name: string; email?: string | null }, e: Omit<ActivityEntry, "actorName" | "actorEmail">) {
+  refreshStore();
   return writeActivity({ ...e, actorName: who.name || who.email || "Owner", actorEmail: who.email || null });
 }
 

@@ -21,11 +21,17 @@ export async function listCountries() {
   return rows.map((c) => (c.codUntilCards && cards ? { ...c, codEnabled: false } : c));
 }
 
+/** A country by its two-letter code, falling back to the UAE. Shop pages get the code from the address
+ * that middleware.ts builds from the shopper's cookie, so they can be made once and cached. */
+export async function countryFor(code: string): Promise<Country> {
+  const all = await listCountries();
+  const c = (code || DEFAULT_COUNTRY).toUpperCase();
+  return all.find((x) => x.code === c) ?? all.find((x) => x.code === DEFAULT_COUNTRY) ?? all[0];
+}
+
 /** The shopper's country, from their cookie, falling back to the UAE. */
 export async function currentCountry(): Promise<Country> {
-  const all = await listCountries();
-  const code = (await cookies()).get(COUNTRY_COOKIE)?.value ?? DEFAULT_COUNTRY;
-  return all.find((c) => c.code === code) ?? all.find((c) => c.code === DEFAULT_COUNTRY) ?? all[0];
+  return countryFor((await cookies()).get(COUNTRY_COOKIE)?.value ?? DEFAULT_COUNTRY);
 }
 
 export async function listProducts(country: Country, handles?: string[]): Promise<ProductView[]> {

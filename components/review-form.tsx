@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { submitReviewAction, type ReviewResult } from "@/app/review/actions";
+import { optimized } from "@/lib/img";
 
 type Item = { productId: number; title: string; image: string | null; done: "live" | "waiting" | "closed" | null };
 type Props = {
@@ -55,14 +56,14 @@ function ProductBlock({ p, files, setFiles }: { p: Item; files: File[]; setFiles
   if (p.done) {
     return (
       <div className="rv-item done">
-        {p.image ? <img src={p.image} alt="" /> : <span />}
+        {p.image ? <img {...optimized(p.image, "96px")} alt="" /> : <span />}
         <div><h3>{p.title}</h3><p className="date">{p.done === "waiting" ? "Thanks, your review is with our team and goes live once it's checked." : p.done === "live" ? "Thanks, your review is live." : "You've already reviewed this product."}</p></div>
       </div>
     );
   }
   return (
     <div className="rv-item">
-      {p.image ? <img src={p.image} alt="" /> : <span />}
+      {p.image ? <img {...optimized(p.image, "96px")} alt="" /> : <span />}
       <div className="rv-fields">
         <h3>{p.title}</h3>
         <StarInput big name={`rating_${p.productId}`} label="Overall rating" value={rating} onChange={setRating} />

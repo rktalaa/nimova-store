@@ -2,6 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+
+/** The address the shopper sees. Cached pages are built at /s/{country}/..., so that part is dropped. */
+const useShopPath = () => (usePathname() ?? "/").replace(/^\/s\/[A-Z]{2}(?=\/|$)/, "") || "/";
 import { useCart } from "./cart";
 
 const flag = (code: string) => code.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
@@ -40,7 +43,7 @@ export function CountryPicker({ current, options }: { current: string; options: 
 
 function SearchInner({ className }: { className?: string }) {
   const q = useSearchParams()?.get("q") ?? "";
-  const onSearch = usePathname() === "/search";
+  const onSearch = useShopPath() === "/search";
   return (
     <form className={`search ${className ?? ""}`} action="/search" role="search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -56,7 +59,7 @@ export function SearchBox({ className }: { className?: string }) {
 /** The menu button and slide-in menu on phones. */
 export function MobileMenu({ links, children }: { links: { href: string; label: string }[]; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const path = usePathname();
+  const path = useShopPath();
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
@@ -89,7 +92,7 @@ export function MobileMenu({ links, children }: { links: { href: string; label: 
 
 /** App-style tab bar on phones, left off the pages that have their own bottom bar. */
 export function BottomNav() {
-  const path = usePathname() ?? "/";
+  const path = useShopPath();
   const { count } = useCart();
   if (path.startsWith("/products/") || path.startsWith("/checkout") || path.startsWith("/cart")) return null;
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "on" : "";
