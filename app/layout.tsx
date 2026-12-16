@@ -9,6 +9,7 @@ import { money } from "@/lib/money";
 import { Chrome } from "@/components/chrome";
 import { currentCountry, listCountries } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe";
+import { PerfProbe } from "@/components/perf-probe";
 
 const head = Barlow({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-head" });
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
@@ -114,6 +115,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             tabbar={<BottomNav />}
           >{children}</Chrome>
         </CartProvider>
+        <PerfProbe />
       </body>
     </html>
   );
