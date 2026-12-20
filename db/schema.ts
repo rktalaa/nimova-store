@@ -184,6 +184,10 @@ export const orders = pgTable("orders", {
   discount: integer("discount").notNull().default(0), // minor units, taken off the subtotal
   teamAlertedAt: timestamp("team_alerted_at", { withTimezone: true }), // last order alert to the team
   reviewRequestedAt: timestamp("review_requested_at", { withTimezone: true }), // when we asked the buyer for a review
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }), // when the buyer ticked "I agree to the terms" at checkout
+  deliveryNote: text("delivery_note"), // the buyer's delivery instructions, e.g. "call on arrival"
+  giftNote: text("gift_note"), // a message to put in the parcel
+  isGift: boolean("is_gift").notNull().default(false), // gift: no invoice or prices in the box
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -206,9 +210,26 @@ export const orderEvents = pgTable("order_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Newsletter list. A row with unsubscribedAt set means "no marketing emails" (newsletter, welcome, cart reminders). */
 export const newsletter = pgTable("newsletter", {
   email: text("email").primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  welcomedAt: timestamp("welcomed_at", { withTimezone: true }), // the welcome email went out
+});
+
+/**
+ * Checkouts started but not finished: saved when the shopper leaves the email box at checkout, only while
+ * abandoned checkout emails are switched on. Placing an order removes the row; one reminder at most.
+ */
+export const checkoutDrafts = pgTable("checkout_drafts", {
+  email: text("email").primaryKey(),
+  country: text("country").notNull(),
+  firstName: text("first_name"),
+  items: jsonb("items").$type<{ handle: string; quantity: number }[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
 });
 
 /** People who can sign in to /admin. Owners manage the team; managers do everything else; ops handle orders only. */

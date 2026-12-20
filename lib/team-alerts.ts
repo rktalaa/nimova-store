@@ -37,6 +37,15 @@ function line(o: Row) {
 <td align="right" style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px">${esc(STATUS_LABEL[o.status] ?? o.status)}<br><span style="color:#555;font-size:13px">${money(o.total, o.currency)}</span></td></tr>`;
 }
 
+/** Delivery instructions and gift details the buyer typed at checkout, as label and text. */
+export function orderNotes(o: Pick<Row, "deliveryNote" | "isGift" | "giftNote">): [string, string][] {
+  const out: [string, string][] = [];
+  if (o.deliveryNote) out.push(["Delivery instructions", o.deliveryNote]);
+  if (o.isGift) out.push(["Gift", "Leave the prices and invoice out of the parcel"]);
+  if (o.giftNote) out.push(["Gift note", o.giftNote]);
+  return out;
+}
+
 /** Sends the "new order" alert. Never throws, so checkout can't fail because of it. */
 export async function newOrderAlert(orderId: number) {
   try {
@@ -44,11 +53,12 @@ export async function newOrderAlert(orderId: number) {
     if (!o || o.teamAlertedAt) return;
     const items = await db().select().from(t.orderItems).where(eq(t.orderItems.orderId, o.id));
     const list = items.map((i) => `<li>${i.quantity} × ${esc(i.title)}</li>`).join("");
+    const notes = orderNotes(o);
     const html = frame(`New order ${o.number}`, `<p>${esc(who(o))} in ${esc(o.shippingAddress.city)}, ${esc(o.country)} ordered ${money(o.total, o.currency)} (${pay(o)}).</p>
-<ul style="padding-left:18px">${list}</ul>
+<ul style="padding-left:18px">${list}</ul>${notes.map(([k, v]) => `<p style="margin:6px 0"><b>${esc(k)}:</b> ${esc(v).replace(/\n/g, "<br>")}</p>`).join("")}
 <p><a href="${esc(adminLink(o))}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Open the order</a></p>
 <p style="color:#555;font-size:13px">You'll get a reminder every 6 hours until it ships, then once a day until it's delivered.</p>`);
-    const text = `New order ${o.number}: ${who(o)}, ${o.shippingAddress.city} ${o.country}, ${money(o.total, o.currency)} (${pay(o)}).\n${items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\n${adminLink(o)}`;
+    const text = `New order ${o.number}: ${who(o)}, ${o.shippingAddress.city} ${o.country}, ${money(o.total, o.currency)} (${pay(o)}).\n${items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\n${notes.map(([k, v]) => `${k}: ${v}\n`).join("")}${adminLink(o)}`;
     const r = await sendEmail({ to: alertRecipients(), subject: `New Nimova order ${o.number}: ${money(o.total, o.currency)}`, html, text });
     if (r.sent) await db().update(t.orders).set({ teamAlertedAt: new Date() }).where(eq(t.orders.id, o.id));
   } catch (e) {

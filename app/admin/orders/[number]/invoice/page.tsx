@@ -17,7 +17,7 @@ export default async function Invoice({ params }: { params: Promise<{ number: st
   const a = o.shippingAddress;
   const vat = s.vatRate > 0 ? Math.round((o.total * s.vatRate) / (100 + s.vatRate)) : 0;
   return (<>
-    <div className="noprint"><PrintButton /></div>
+    <div className="noprint"><PrintButton />{o.isGift && <p className="err" style={{ textAlign: "center" }}>Gift order: keep this invoice out of the parcel.</p>}</div>
     <div className="docs">
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div><div style={{ font: "400 30px var(--font-head)" }}>nimova</div><p style={{ whiteSpace: "pre-line", margin: "6px 0" }}>{s.name}{"\n"}{s.address}{s.trn ? `\nTRN ${s.trn}` : ""}</p></div>
