@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { emailTemplateAction } from "../email-actions";
+import { emailTemplateAction, replyToAction } from "../email-actions";
 
 export type FormTemplate = {
   key: string; label: string; when: string; adds: string; vars: string[];
@@ -38,6 +38,24 @@ export function EmailForm({ t }: { t: FormTemplate }) {
         <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {res ? <span className={res.ok ? "" : "err"} style={res.ok ? { color: "var(--green)" } : undefined}>{res.msg}</span> : null}
           {btn("save", "Save")}
+        </span>
+      </div>
+    </form>
+  );
+}
+
+/** The reply-to address for every store email. */
+export function ReplyToForm({ value, from }: { value: string; from: string }) {
+  const [res, act, pending] = useActionState(replyToAction, null);
+  return (
+    <form action={act} className="panel">
+      <h3 style={{ marginTop: 0 }}>Replies</h3>
+      <p className="date" style={{ marginTop: 0 }}>When a customer presses reply on a store email, it goes to this address. Leave it empty to send replies to {from}.</p>
+      <div className="row" style={{ gap: 10, alignItems: "center", marginBottom: 0 }}>
+        <input name="replyTo" type="email" defaultValue={value} placeholder="e.g. care@nimovababy.com" maxLength={200} style={{ maxWidth: 360 }} aria-label="Reply-to address" />
+        <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          {res && <span className={res.ok ? "ok" : "err"}>{res.msg}</span>}
+          <button className="btn sm" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         </span>
       </div>
     </form>

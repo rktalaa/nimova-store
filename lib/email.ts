@@ -1,27 +1,57 @@
+import { desc } from "drizzle-orm";
 import { money } from "./money";
 import { SAMPLE, fill, wording, type TemplateKey, type Wording } from "./email-templates";
 import { siteUrl } from "@/lib/site";
+import { db, t } from "@/db";
+import { getSetting } from "./settings";
 
-export type Mail = { to: string | string[]; subject: string; html: string; text: string };
+/** template names the kind of email, for the send history on the Emails page (it isn't sent). */
+export type Mail = { to: string | string[]; subject: string; html: string; text: string; template?: string };
 
-/** Sends through Resend when RESEND_API_KEY is set; otherwise prints to the server log. */
+/** Records one send attempt for the Emails page. Never throws. Sign-in codes are blanked out of the subject. */
+async function logSend(mail: Mail, status: "sent" | "failed" | "not_sent", error?: string) {
+  try {
+    const subject = (mail.template === "login_code" ? mail.subject.replace(/\d{4,}/g, "······") : mail.subject).slice(0, 300);
+    await db().insert(t.emailLog).values({ to: [mail.to].flat().join(", ").slice(0, 1000), subject, template: mail.template ?? null, status, error: error?.slice(0, 500) ?? null });
+  } catch (e) {
+    console.error("email log failed", e);
+  }
+}
+
+/** Sends through Resend when RESEND_API_KEY is set; otherwise prints to the server log. Replies go to the reply-to address set on the Emails page. */
 export async function sendEmail(mail: Mail) {
+  const { template: _template, ...out } = mail;
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.log(`[email not sent: no RESEND_API_KEY] to=${[mail.to].flat().join(",")} subject=${mail.subject}\n${mail.text}`);
+    await logSend(mail, "not_sent", "No email key (RESEND_API_KEY) yet");
     return { sent: false };
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "Nimova <care@nimovababy.com>", ...mail }),
-  });
-  if (res.ok) return { sent: true };
-  const why = (await res.text()).slice(0, 500);
-  console.error("Resend failed", res.status, why);
-  let message = "";
-  try { message = String(JSON.parse(why).message ?? ""); } catch {}
-  return { sent: false, error: message || `Resend answered ${res.status}` };
+  const replyTo = await getSetting("email_reply_to").catch(() => "");
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "Nimova <care@nimovababy.com>", ...(replyTo ? { reply_to: replyTo } : {}), ...out }),
+    });
+    if (res.ok) { await logSend(mail, "sent"); return { sent: true }; }
+    const why = (await res.text()).slice(0, 500);
+    console.error("Resend failed", res.status, why);
+    let message = "";
+    try { message = String(JSON.parse(why).message ?? ""); } catch {}
+    await logSend(mail, "failed", message || `Resend answered ${res.status}`);
+    return { sent: false, error: message || `Resend answered ${res.status}` };
+  } catch (e) {
+    // The network call itself failed; report it like a refusal so callers carry on as before.
+    console.error("Resend unreachable", e);
+    await logSend(mail, "failed", "Couldn't reach the email service");
+    return { sent: false, error: "Couldn't reach the email service" };
+  }
+}
+
+/** The newest emails the store tried to send. */
+export async function emailHistory(limit = 100) {
+  return db().select().from(t.emailLog).orderBy(desc(t.emailLog.at), desc(t.emailLog.id)).limit(limit);
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -73,14 +103,14 @@ export function orderConfirmedMail(o: OrderMail, w: Wording): Mail {
   });
 }
 export async function orderConfirmationEmail(o: OrderMail): Promise<Mail> {
-  return orderConfirmedMail(o, await wording("order_confirmed"));
+  return { ...orderConfirmedMail(o, await wording("order_confirmed")), template: "order_confirmed" };
 }
 
 export function loginCodeMail(to: string, code: string, w: Wording): Mail {
   return compose(to, w, { code }, { before: `<p style="font-size:32px;letter-spacing:6px;margin:8px 0">${esc(code)}</p>`, textAfter: `Code: ${code}` });
 }
 export async function loginCodeEmail(to: string, code: string): Promise<Mail> {
-  return loginCodeMail(to, code, await wording("login_code"));
+  return { ...loginCodeMail(to, code, await wording("login_code")), template: "login_code" };
 }
 
 export const emailReady = () => !!process.env.RESEND_API_KEY;
@@ -91,7 +121,7 @@ export function teamInviteMail(to: string, name: string, link: string, w: Wordin
 /** Invites a team member to set their password for the admin. */
 export async function teamInviteEmail(to: string, name: string, link: string, again = false): Promise<Mail> {
   const m = teamInviteMail(to, name, link, await wording("team_invite"));
-  return again ? { ...m, subject: `New link: ${m.subject}` } : m;
+  return { ...(again ? { ...m, subject: `New link: ${m.subject}` } : m), template: "team_invite" };
 }
 
 export type UpdateKind = "shipped" | "delivered" | "cancelled" | "returned";
@@ -112,7 +142,7 @@ export function orderUpdateMail(kind: UpdateKind, o: UpdateMail, w: Wording): Ma
 }
 /** Emails the buyer when their order moves to a stage they should hear about. */
 export async function orderUpdateEmail(kind: UpdateKind, o: UpdateMail): Promise<Mail> {
-  return orderUpdateMail(kind, o, await wording(KEY[kind]));
+  return { ...orderUpdateMail(kind, o, await wording(KEY[kind])), template: KEY[kind] };
 }
 
 export type ReviewRequestMail = { number: string; firstName: string; email: string; link: string; items: string[] };
@@ -121,7 +151,7 @@ export function reviewRequestMail(o: ReviewRequestMail, w: Wording): Mail {
   return compose(o.email, w, { first_name: o.firstName, order_number: o.number }, { after: list + button(o.link, "Rate your order"), textAfter: `${o.items.join("\n")}\nRate your order: ${o.link}` });
 }
 export async function reviewRequestEmail(o: ReviewRequestMail): Promise<Mail> {
-  return reviewRequestMail(o, await wording("review_request"));
+  return { ...reviewRequestMail(o, await wording("review_request")), template: "review_request" };
 }
 
 /** A sample of any email, with made-up order details, for previews and tests in the admin. */

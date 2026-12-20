@@ -4,6 +4,7 @@ import { esc, frame, sendEmail } from "./email";
 import { money } from "./money";
 import { siteUrl } from "./site";
 import type { OrderStatus } from "@/db/schema";
+import { stockByProduct } from "./admin-stock";
 
 /**
  * Order alerts to the Nimova team: one email when an order comes in, then a reminder every 6 hours
@@ -37,6 +38,26 @@ function line(o: Row) {
 <td align="right" style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px">${esc(STATUS_LABEL[o.status] ?? o.status)}<br><span style="color:#555;font-size:13px">${money(o.total, o.currency)}</span></td></tr>`;
 }
 
+/** Products in the order whose free stock is now at or below their low stock line, as short lines. Never throws. */
+async function lowStockLines(productIds: number[]) {
+  try {
+    if (!productIds.length) return [];
+    const [s, names] = await Promise.all([
+      stockByProduct(),
+      db().select({ id: t.products.id, title: t.products.title }).from(t.products).where(inArray(t.products.id, productIds)),
+    ]);
+    return names.flatMap((p) => {
+      const st = s.byId.get(p.id);
+      if (!st?.low) return [];
+      const where = Object.entries(st.cells).filter(([, c]) => c.onHand || c.held).map(([w, c]) => `${w} ${c.free}`).join(", ");
+      return [`${p.title}: ${st.total.free} free${where && Object.keys(st.cells).length > 1 ? ` (${where})` : ""}, alert at ${st.lowAt}`];
+    });
+  } catch (e) {
+    console.error("low stock check failed", e);
+    return [];
+  }
+}
+
 /** Sends the "new order" alert. Never throws, so checkout can't fail because of it. */
 export async function newOrderAlert(orderId: number) {
   try {
@@ -44,12 +65,14 @@ export async function newOrderAlert(orderId: number) {
     if (!o || o.teamAlertedAt) return;
     const items = await db().select().from(t.orderItems).where(eq(t.orderItems.orderId, o.id));
     const list = items.map((i) => `<li>${i.quantity} × ${esc(i.title)}</li>`).join("");
+    const low = await lowStockLines([...new Set(items.map((i) => i.productId).filter((x): x is number => !!x))]);
+    const lowHtml = low.length ? `<p style="margin:16px 0 4px;font-weight:600">Low on stock</p><ul style="padding-left:18px;color:#8a3b12">${low.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
     const html = frame(`New order ${o.number}`, `<p>${esc(who(o))} in ${esc(o.shippingAddress.city)}, ${esc(o.country)} ordered ${money(o.total, o.currency)} (${pay(o)}).</p>
-<ul style="padding-left:18px">${list}</ul>
+<ul style="padding-left:18px">${list}</ul>${lowHtml}
 <p><a href="${esc(adminLink(o))}" style="display:inline-block;background:#151515;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">Open the order</a></p>
 <p style="color:#555;font-size:13px">You'll get a reminder every 6 hours until it ships, then once a day until it's delivered.</p>`);
-    const text = `New order ${o.number}: ${who(o)}, ${o.shippingAddress.city} ${o.country}, ${money(o.total, o.currency)} (${pay(o)}).\n${items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\n${adminLink(o)}`;
-    const r = await sendEmail({ to: alertRecipients(), subject: `New Nimova order ${o.number}: ${money(o.total, o.currency)}`, html, text });
+    const text = `New order ${o.number}: ${who(o)}, ${o.shippingAddress.city} ${o.country}, ${money(o.total, o.currency)} (${pay(o)}).\n${items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}${low.length ? `\nLow on stock:\n${low.join("\n")}` : ""}\n${adminLink(o)}`;
+    const r = await sendEmail({ to: alertRecipients(), template: "team_new_order", subject: `New Nimova order ${o.number}: ${money(o.total, o.currency)}`, html, text });
     if (r.sent) await db().update(t.orders).set({ teamAlertedAt: new Date() }).where(eq(t.orders.id, o.id));
   } catch (e) {
     console.error("order alert failed", e);
@@ -76,7 +99,7 @@ export async function sendDueReminders() {
   const html = frame("Orders still open", `${part("Not shipped yet", waiting)}${part("With the courier, not delivered yet", out)}
 <p style="color:#555;font-size:13px;margin-top:18px">Orders not shipped come up every 6 hours, and orders with the courier once a day, until they're delivered.</p>`);
   const text = [...waiting, ...out].map((o) => `${o.number} · ${STATUS_LABEL[o.status] ?? o.status} · ${who(o)}, ${o.shippingAddress.city} · ${money(o.total, o.currency)} · ${adminLink(o)}`).join("\n");
-  const r = await sendEmail({ to: alertRecipients(), subject: `Nimova orders open: ${bits}`, html, text });
+  const r = await sendEmail({ to: alertRecipients(), template: "team_reminder", subject: `Nimova orders open: ${bits}`, html, text });
   if (!r.sent) return { sent: 0, error: r.error ?? "not sent" };
   await db().update(t.orders).set({ teamAlertedAt: new Date() }).where(inArray(t.orders.id, due.map((o) => o.id)));
   return { sent: due.length };
