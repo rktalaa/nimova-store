@@ -72,6 +72,7 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
                 </ul></div>
                 <div><h3>Help</h3><ul>
                   <li><Link href="/pages/contact">Contact us</Link></li>
+                  <li><Link href="/orders/lookup">Find your order</Link></li>
                   <li><Link href="/pages/faq">FAQs</Link></li>
                   <li><Link href="/policies/shipping-policy">Shipping</Link></li>
                   <li><Link href="/policies/refund-policy">Returns and refunds</Link></li>
