@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { emailReady, sampleMail, sendEmail } from "@/lib/email";
 import { TemplateError, checkWording, isTemplateKey, resetWording, saveWording, wording } from "@/lib/email-templates";
 import { logActivity } from "@/lib/activity";
+import { redirect } from "next/navigation";
+import { getSetting, setSetting } from "@/lib/settings";
 
 const str = (f: FormData, k: string, max = 5000) => String(f.get(k) ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
 export type EmailResult = { ok: boolean; msg: string } | null;
@@ -40,4 +42,26 @@ export async function emailTemplateAction(_: EmailResult, form: FormData): Promi
   }
   revalidatePath("/admin/emails");
   return { ok: true, msg: "Saved. New emails use this wording." };
+}
+
+/** The two automatic marketing emails: newsletter welcome and cart reminder. Both start off. */
+export async function marketingEmailsAction(form: FormData) {
+  const admin = await requireAdmin("emails");
+  const by = admin.name || admin.email || "Owner";
+  const welcome = form.get("welcome") === "on";
+  const carts = form.get("carts") === "on";
+  const before = { welcome: await getSetting("newsletter_welcome_emails"), carts: await getSetting("abandoned_checkout_emails") };
+  // Cart reminders only cover checkouts started after they were switched on.
+  if (carts && !before.carts) await setSetting("abandoned_checkout_since", new Date().toISOString(), by);
+  await setSetting("newsletter_welcome_emails", welcome, by);
+  await setSetting("abandoned_checkout_emails", carts, by);
+  const after = { welcome, carts };
+  if (before.welcome !== welcome || before.carts !== carts) {
+    await logActivity(admin, {
+      area: "emails", action: "edited", entity: "Automatic marketing emails",
+      summary: `Newsletter welcome email ${welcome ? "on" : "off"}, cart reminder email ${carts ? "on" : "off"}`, before, after,
+    });
+  }
+  revalidatePath("/admin/emails");
+  redirect("/admin/emails?saved=1");
 }

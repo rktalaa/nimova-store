@@ -7,6 +7,11 @@ export const SETTINGS = {
   review_request_emails: false as boolean,
   review_request_days: 4 as number,
   review_request_since: "" as string, // when the emails were last switched on; orders delivered before that are left out
+  // Off until switched on under Emails: a welcome email to new newsletter sign-ups.
+  newsletter_welcome_emails: false as boolean,
+  // Off until switched on under Emails: one reminder to shoppers who typed their email at checkout but didn't order.
+  abandoned_checkout_emails: false as boolean,
+  abandoned_checkout_since: "" as string, // when they were last switched on; checkouts started before that are left out
 };
 export type SettingKey = keyof typeof SETTINGS;
 
