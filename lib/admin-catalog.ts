@@ -61,6 +61,12 @@ export const productSchema = z.object({
   prices: z.record(z.string().regex(/^[A-Z]{3}$/), z.object({ amount: z.number().int().min(0), compareAt: z.number().int().min(0).nullable() })),
   stock: z.record(z.string().min(1).max(40), z.number().int().min(0).max(10000000)).optional(),
   videos: z.array(z.string().max(1000).refine(okVideoUrl, "Videos must be an https link to an MP4, WebM or MOV file, or a YouTube or Vimeo page.")).max(10).optional(),
+  // Set from the product form only; the CSV import leaves them as they are.
+  pairsWith: z.array(z.string().max(120).regex(handleRe, "Pick \"Pairs well with\" products from the list.")).max(8, "Pick up to 8 products to pair with.").optional(),
+  sizeGuide: z.string().max(3000).nullable().optional(),
+  materials: z.string().max(3000).nullable().optional(),
+  care: z.string().max(3000).nullable().optional(),
+  faq: z.array(z.object({ q: z.string().min(1, "Each question needs words.").max(300), a: z.string().min(1, "Each question needs an answer.").max(2000) })).max(20).optional(),
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
@@ -73,6 +79,11 @@ export async function saveProduct(raw: ProductInput, stockReason = "Product edit
     handle: p.handle, sku: p.sku, title: p.title, productType: p.productType, ageFrom: p.ageFrom, status: p.status, sortOrder: p.sortOrder,
     lead: p.lead, points: p.points, body: p.body, weightGrams: p.weightGrams, tags: p.tags,
     ...(p.videos ? { videos: p.videos } : {}), // left alone when not given (CSV import)
+    ...(p.pairsWith ? { pairsWith: p.pairsWith } : {}),
+    ...(p.sizeGuide !== undefined ? { sizeGuide: p.sizeGuide } : {}),
+    ...(p.materials !== undefined ? { materials: p.materials } : {}),
+    ...(p.care !== undefined ? { care: p.care } : {}),
+    ...(p.faq ? { faq: p.faq } : {}),
   };
   const clash = await db().select({ id: t.products.id, handle: t.products.handle, sku: t.products.sku }).from(t.products)
     .where(inArray(t.products.handle, [p.handle]));

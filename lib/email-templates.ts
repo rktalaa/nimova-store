@@ -61,6 +61,15 @@ export const TEMPLATES = {
     heading: "How was your order, {first_name}?",
     body: "Hi {first_name}, we hope your little one is enjoying their new things from order {order_number}.\n\nCould you take a minute to rate what you bought and tell us how the delivery went? Your review helps other parents choose, and helps us get better.",
   },
+  back_in_stock: {
+    label: "Back in stock",
+    when: "When a sold-out product is back in stock for someone who asked to be told, only while back in stock emails are switched on under Inventory.",
+    adds: "A Shop now button linking to the product is added below your text.",
+    vars: ["product"],
+    subject: "{product} is back in stock",
+    heading: "It's back: {product}",
+    body: "Good news: {product} is back in stock at Nimova.\n\nYou asked us to let you know, so here it is. We only send this once.",
+  },
   login_code: {
     label: "Sign-in code",
     when: "When a shopper asks for a code to sign in to My account.",
@@ -135,4 +144,5 @@ export const fill = (s: string, vars: Record<string, string | null | undefined>)
 export const SAMPLE: Record<string, string> = {
   first_name: "Sara", order_number: "NIM1234", total: "AED 89.00", payment: "Cash on delivery", arrives: "Mon 14 Dec to Tue 15 Dec",
   carrier: "Aramex", tracking_number: "AX123456789", refund_note: " Your card payment will be refunded to the same card.", code: "482913",
+  product: "5-Piece Baby Weaning Set",
 };

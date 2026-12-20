@@ -7,6 +7,10 @@ export const SETTINGS = {
   review_request_emails: false as boolean,
   review_request_days: 4 as number,
   review_request_since: "" as string, // when the emails were last switched on; orders delivered before that are left out
+  // Off until the team switches it on: when on, shoppers waiting for a sold-out product get one email once it is back.
+  back_in_stock_emails: false as boolean,
+  // Orders placed before this time (Gulf time, 24-hour HH:MM) leave the same day; later ones count from the next day.
+  dispatch_cutoff: "14:00" as string,
 };
 export type SettingKey = keyof typeof SETTINGS;
 

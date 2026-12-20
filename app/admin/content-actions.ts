@@ -10,6 +10,7 @@ import { addBlock, countryCopy, deleteBlock, getBlock, moveBlock, saveBlock } fr
 import { okImageUrl } from "@/lib/upload";
 import { toMinor } from "@/lib/money";
 import { logActivity } from "@/lib/activity";
+import { getSetting, setSetting } from "@/lib/settings";
 
 const KIND: Record<string, string> = { hero: "main banner", banner: "banner", products: "product row", values: "values strip", journal: "journal row", soon: "coming soon row" };
 type Blk = { id: number; type: string; position: number; country: string | null; enabled: boolean; data: Record<string, unknown> };
@@ -152,5 +153,19 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
   await logActivity(me, { area: "settings", action: had ? "edited" : "added", entity: `Country ${c.code}`, summary: `${had ? "Edited" : "Added"} delivery settings for ${c.name} (${c.code})`,
     before: had ? { ...oldRow, shipsFrom: shipsFrom(oldRoutes) } : undefined, after: { ...row, shipsFrom: shipsFrom(routes) } });
   revalidatePath("/", "layout");
+  return "saved";
+}
+
+/** The dispatch cut-off: orders placed after it (Gulf time) count their delivery days from the next day. */
+export async function saveCutoffAction(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireAdmin("serviceability");
+  const v = String(form.get("cutoff") ?? "").trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return "Use a 24-hour time, like 14:00.";
+  const before = await getSetting("dispatch_cutoff");
+  if (before !== v) {
+    await setSetting("dispatch_cutoff", v, me.name);
+    await logActivity(me, { area: "settings", action: "edited", entity: "Dispatch cut-off", summary: `Changed the dispatch cut-off from ${before} to ${v} (Gulf time)`, before: { cutoff: before }, after: { cutoff: v } });
+  }
+  revalidatePath("/admin/serviceability");
   return "saved";
 }

@@ -124,6 +124,15 @@ export async function reviewRequestEmail(o: ReviewRequestMail): Promise<Mail> {
   return reviewRequestMail(o, await wording("review_request"));
 }
 
+export type BackInStockMail = { email: string; product: string; link: string };
+export function backInStockMail(o: BackInStockMail, w: Wording): Mail {
+  return compose(o.email, w, { product: o.product }, { after: button(o.link, "Shop now"), textAfter: `Shop now: ${o.link}` });
+}
+/** Tells a shopper who asked that a sold-out product is back. */
+export async function backInStockEmail(o: BackInStockMail): Promise<Mail> {
+  return backInStockMail(o, await wording("back_in_stock"));
+}
+
 /** A sample of any email, with made-up order details, for previews and tests in the admin. */
 export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
   const site = siteUrl();
@@ -141,6 +150,7 @@ export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
     case "order_delivered": return orderUpdateMail("delivered", upd, w);
     case "order_cancelled": return orderUpdateMail("cancelled", upd, w);
     case "order_returned": return orderUpdateMail("returned", upd, w);
+    case "back_in_stock": return backInStockMail({ email: to, product: SAMPLE.product, link: `${site}/products/mealtime-starter-set` }, w);
     case "review_request": return reviewRequestMail({ number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, link: `${site}/account`, items: ["5-Piece Baby Weaning Set"] }, w);
   }
 }

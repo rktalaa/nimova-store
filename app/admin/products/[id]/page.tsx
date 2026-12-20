@@ -13,7 +13,8 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   await requireAdmin("products");
   const [{ id }, sp, setup] = await Promise.all([params, searchParams, catalogSetup()]);
   const isNew = id === "new";
-  const p = isNew ? null : (await adminProducts([Number(id) || 0]))[0];
+  const all = await adminProducts();
+  const p = isNew ? null : all.find((x) => x.id === (Number(id) || 0));
   if (!isNew && !p) notFound();
   const major = (v: number | null | undefined, c: string) => (v == null ? "" : String(v / minorPerUnit(c)));
   const currencies = [...new Set([...setup.currencies, ...Object.keys(p?.prices ?? {})])];
@@ -24,6 +25,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
     body: p?.body ?? "", weightGrams: p?.weightGrams == null ? "" : String(p.weightGrams), tags: (p?.tags ?? []).join(", "),
     images: (p?.images ?? []).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
     videos: p?.videos ?? [],
+    pairsWith: p?.pairsWith ?? [], sizeGuide: p?.sizeGuide ?? "", materials: p?.materials ?? "", care: p?.care ?? "", faq: p?.faq ?? [],
     prices: Object.fromEntries(currencies.map((c) => [c, { amount: major(p?.prices[c]?.amount, c), compareAt: major(p?.prices[c]?.compareAt, c) }])),
     stock: Object.fromEntries(warehouses.map((w) => [w, p?.stock[w] == null ? "" : String(p.stock[w])])),
   };
@@ -35,7 +37,8 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         {p && p.status === "active" && <Link className="btn alt sm" href={`/products/${p.handle}`} target="_blank">View in store</Link>}
       </div>
       {sp.saved && <p className="off" style={{ background: "#d8efd5" }}>Saved.</p>}
-      <ProductForm init={init} uploads={uploadsReady()} videoUploads={blobReady()} />
+      <ProductForm init={init} uploads={uploadsReady()} videoUploads={blobReady()}
+        others={all.filter((x) => x.id !== p?.id && x.status !== "archived").map((x) => ({ handle: x.handle, title: x.title, status: x.status }))} />
     </div>
   );
 }

@@ -37,6 +37,17 @@ async function freeStock(productIds: number[], codes: string[]) {
 }
 
 /**
+ * Free stock that can ship to a country, per product: the sum over its warehouses of what's left to sell there.
+ * null means the country has no warehouse set up, so stock isn't tracked for it (the product isn't shown as sold out).
+ */
+export async function stockFor(c: CountryLike, productIds: number[]): Promise<Map<number, number> | null> {
+  const routes = await routesFor(c);
+  if (!routes.length) return null;
+  const free = await freeStock(productIds, routes.map((r) => r.warehouseCode));
+  return new Map(productIds.map((pid) => [pid, routes.reduce((a, r) => a + Math.max(0, free(pid, r.warehouseCode)), 0)]));
+}
+
+/**
  * Picks the warehouse for an order: the first one, by priority, with every item free to sell.
  * If none has it all, the first choice (the team can move the order, or restock).
  */

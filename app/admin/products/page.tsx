@@ -2,13 +2,14 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { adminProducts, catalogSetup } from "@/lib/admin-catalog";
 import { money } from "@/lib/money";
+import { waitlistCounts } from "@/lib/back-in-stock";
 
 export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
 export default async function Products() {
   await requireAdmin("products");
-  const [products, { currencies }] = await Promise.all([adminProducts(), catalogSetup()]);
+  const [products, { currencies }, waiting] = await Promise.all([adminProducts(), catalogSetup(), waitlistCounts()]);
   const main = currencies[0] ?? "AED";
   return (
     <div className="wrap">
@@ -22,7 +23,7 @@ export default async function Products() {
       </div>
       <div className="panel" style={{ overflowX: "auto" }}>
         <table>
-          <thead><tr><th></th><th>Product</th><th>SKU</th><th>Status</th><th className="num">Price ({main})</th><th className="num">Stock</th></tr></thead>
+          <thead><tr><th></th><th>Product</th><th>SKU</th><th>Status</th><th className="num">Price ({main})</th><th className="num">Stock</th><th className="num" title="Shoppers waiting for a back in stock email">Waiting</th></tr></thead>
           <tbody>
             {products.map((p) => (
               <tr key={p.id}>
@@ -32,9 +33,10 @@ export default async function Products() {
                 <td><span className={`st ${p.status === "active" ? "delivered" : p.status === "archived" ? "cancelled" : ""}`}>{p.status}</span></td>
                 <td className="num">{p.prices[main] ? money(p.prices[main].amount, main) : "Not set"}</td>
                 <td className="num">{Object.values(p.stock).reduce((a, b) => a + b, 0)}</td>
+                <td className="num">{waiting.get(p.id) ?? 0}</td>
               </tr>
             ))}
-            {!products.length && <tr><td colSpan={6} className="date">No products yet.</td></tr>}
+            {!products.length && <tr><td colSpan={7} className="date">No products yet.</td></tr>}
           </tbody>
         </table>
       </div>

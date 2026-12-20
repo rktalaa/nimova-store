@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { saveCountsAction } from "../stock-actions";
 
 type Cell = { onHand: number; held: number; free: number };
-type Row = { id: number; title: string; sku: string; status: string; cells: Record<string, Cell> };
+type Row = { id: number; title: string; sku: string; status: string; cells: Record<string, Cell>; waiting?: number };
 
 export function CountsForm({ rows, warehouses, names, low }: { rows: Row[]; warehouses: string[]; names: Record<string, string>; low: number }) {
   const [res, act, pending] = useActionState(saveCountsAction, null);
@@ -15,7 +15,7 @@ export function CountsForm({ rows, warehouses, names, low }: { rows: Row[]; ware
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td><strong>{r.title}</strong>{r.status !== "active" && <span className="st" style={{ marginLeft: 6 }}>{r.status}</span>}<br /><span className="date">{r.sku}</span></td>
+              <td><strong>{r.title}</strong>{r.status !== "active" && <span className="st" style={{ marginLeft: 6 }}>{r.status}</span>}<br /><span className="date">{r.sku}{r.waiting ? ` · ${r.waiting} waiting for restock` : ""}</span></td>
               {warehouses.map((w) => {
                 const c = r.cells[w] ?? { onHand: 0, held: 0, free: 0 };
                 return (
