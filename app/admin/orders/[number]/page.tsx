@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
-import { ACTION_LABEL, NEXT, STATUS_LABEL, orderByNumber } from "@/lib/admin-orders";
+import { ACTION_LABEL, NEXT, STATUS_LABEL, orderByNumber, orderNotes } from "@/lib/admin-orders";
+import { phoneProblem } from "@/lib/address-rules";
 import { paymentLabel } from "@/lib/orders";
 import { arrivalWindow, money } from "@/lib/money";
-import { OrderActions, ShipsFrom } from "./order-actions";
+import { OrderActions, OrderNotes, Shipment, ShipsFrom } from "./order-actions";
 import { listWarehouses } from "@/lib/admin-stock";
 import { allRoutes } from "@/lib/routes";
 
@@ -24,6 +25,14 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   const next = NEXT[o.status].map((s) => ({ to: s, label: ACTION_LABEL[s] }));
   const open = ["pending_payment", "placed", "confirmed", "packed"].includes(o.status);
   const [whs, routes] = open ? await Promise.all([listWarehouses(), allRoutes()]) : [[], []];
+  // Notes typed before internal and customer notes were split live on the timeline as "Note: …"; they were team only.
+  const legacy = o.events.filter((e) => e.note?.startsWith("Note: ")).map((e) => {
+    const [body, by] = e.note!.slice(6).split(/ · by (?=[^·]+$)/);
+    return { id: -e.id, kind: "internal", body, by: by ?? "", at: e.createdAt };
+  });
+  const notes = [...legacy, ...(await orderNotes(o.id)).map((n) => ({ id: n.id, kind: n.kind, body: n.body, by: n.byName ?? n.byEmail ?? "", at: n.createdAt }))]
+    .sort((x, y) => +x.at - +y.at).map((n) => ({ ...n, when: when(n.at) }));
+  const phoneFlag = phoneProblem(o.country, a.phone);
   const whOptions = whs.filter((w) => w.active || w.code === o.warehouseCode).map((w) => {
     const r = routes.find((x) => x.country === o.country && x.warehouseCode === w.code);
     return { code: w.code, label: `${w.code}${w.name ? ` · ${w.name}` : ""}${r ? ` · ${r.tatMinDays}–${r.tatMaxDays} days` : ` · doesn't ship to ${o.country}`}` };
@@ -56,7 +65,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
           <div className="panel">
             <h3 style={{ marginTop: 0 }}>Timeline</h3>
             <ul className="tl">
-              {[...o.events].reverse().map((e) => <li key={e.id}><b>{STATUS_LABEL[e.status as keyof typeof STATUS_LABEL] ?? e.status}</b> · {when(e.createdAt)}{e.note ? ` · ${e.note}` : ""}</li>)}
+              {[...o.events].reverse().filter((e) => !e.note?.startsWith("Note: ")).map((e) => <li key={e.id}><b>{STATUS_LABEL[e.status as keyof typeof STATUS_LABEL] ?? e.status}</b> · {when(e.createdAt)}{e.note ? ` · ${e.note}` : ""}</li>)}
             </ul>
           </div>
         </div>
@@ -64,9 +73,10 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
           <div className="panel">
             <h3 style={{ marginTop: 0 }}>Customer</h3>
             <p style={{ margin: 0 }}>{a.firstName} {a.lastName}<br />{o.email}<br />{a.phone}</p>
+            {phoneFlag && <p className="adm-flag-line">{phoneFlag} Check it with the customer before it ships.</p>}
             <h3>Ship to</h3>
             <p style={{ margin: 0 }}>{a.line1}{a.line2 ? <>, {a.line2}</> : null}<br />{a.city}{a.region ? `, ${a.region}` : ""}{a.postcode ? ` ${a.postcode}` : ""}<br />{a.country}</p>
-            {o.carrier && <><h3>Shipment</h3><p style={{ margin: 0 }}>{o.carrier}{o.trackingNumber ? ` · ${o.trackingNumber}` : ""}{o.trackingUrl ? <><br /><a href={o.trackingUrl} target="_blank" rel="noreferrer">Tracking page</a></> : null}</p></>}
+            {["shipped", "delivered", "returned"].includes(o.status) && <Shipment number={o.number} carrier={o.carrier ?? ""} trackingNumber={o.trackingNumber ?? ""} trackingUrl={o.trackingUrl ?? ""} />}
           </div>
           <OrderActions
             number={o.number}
@@ -74,6 +84,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
             cashDue={o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && o.status !== "cancelled"}
             paidByCard={o.paymentMethod === "stripe" && o.paymentStatus === "paid"}
           />
+          <OrderNotes number={o.number} notes={notes.map(({ id, kind, body, by, when }) => ({ id, kind, body, by, when }))} />
           {open && <ShipsFrom number={o.number} current={o.warehouseCode ?? ""} options={whOptions} />}
         </div>
       </div>

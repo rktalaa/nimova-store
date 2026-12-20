@@ -6,6 +6,8 @@ import { getOrder, paymentLabel, syncPayment } from "@/lib/orders";
 import { arrivalWindow, money } from "@/lib/money";
 import { OrderStages } from "@/components/order-stages";
 import { ClearCart } from "./clear-cart";
+import { and, asc, eq } from "drizzle-orm";
+import { db, t } from "@/db";
 
 /** Shows what belongs to the shopper looking, so it is never cached. */
 export const dynamic = "force-dynamic";
@@ -22,6 +24,9 @@ export default async function OrderPage({ params, searchParams }: {
   if (!order || !sp.t || !same(sp.t, order.publicToken)) notFound();
   if (await syncPayment(order)) order = (await getOrder(order.id))!;
   const a = order.shippingAddress;
+  // Notes the team wrote for the buyer in the admin (internal notes never show here).
+  const notes = await db().select({ id: t.orderNotes.id, body: t.orderNotes.body, at: t.orderNotes.createdAt }).from(t.orderNotes)
+    .where(and(eq(t.orderNotes.orderId, order.id), eq(t.orderNotes.kind, "customer"))).orderBy(asc(t.orderNotes.createdAt)).catch(() => []);
   const eta = arrivalWindow(order.tatMinDays ?? 1, order.tatMaxDays ?? 3, order.createdAt);
   const paid = order.paymentStatus === "paid" || order.paymentMethod === "cod";
   const failed = order.paymentStatus === "failed" || sp.redirect_status === "failed";
@@ -41,6 +46,12 @@ export default async function OrderPage({ params, searchParams }: {
           {order.carrier && (order.status === "shipped" || order.status === "delivered") && (
             <p>Sent with {order.carrier}{order.trackingNumber ? `, tracking number ${order.trackingNumber}` : ""}.{" "}
               {order.trackingUrl && <a href={order.trackingUrl} target="_blank" rel="noreferrer">Track your parcel</a>}</p>
+          )}
+          {notes.length > 0 && (
+            <div className="box" style={{ margin: "16px 0" }}>
+              <b>A note from Nimova</b>
+              {notes.map((n) => <p key={n.id} style={{ whiteSpace: "pre-line", margin: "6px 0 0" }}>{n.body}</p>)}
+            </div>
           )}
           {order.status === "delivered" && <p><Link className="btn" href={`/review/${order.id}?t=${order.publicToken}`}>Review your order</Link></p>}
           <Link className="btn alt" href="/account">See it in My account</Link>

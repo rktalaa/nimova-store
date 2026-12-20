@@ -1,0 +1,33 @@
+import { money } from "@/lib/money";
+import { seller } from "@/lib/seller";
+import { Barcode } from "@/components/barcode";
+import type { orderByNumber } from "@/lib/admin-orders";
+
+type Order = NonNullable<Awaited<ReturnType<typeof orderByNumber>>>;
+
+/** One order's packing slip and shipping label. `last` leaves out the page break after the label. */
+export function SlipView({ o, last = true }: { o: Order; last?: boolean }) {
+  const s = seller();
+  const a = o.shippingAddress;
+  const units = o.items.reduce((n, i) => n + i.quantity, 0);
+  const cashDue = o.paymentMethod === "cod" && o.paymentStatus === "cod_due";
+  return (<>
+    <div className="docs pb">
+      <div className="row"><div style={{ font: "400 28px var(--font-head)" }}>nimova</div><div style={{ textAlign: "right" }}><b>Packing slip</b><br />{o.number} · Warehouse {o.warehouseCode ?? "not set"}</div></div>
+      <table>
+        <thead><tr><th>Pick</th><th>SKU</th><th>Item</th><th style={{ textAlign: "right" }}>Qty</th></tr></thead>
+        <tbody>{o.items.map((i) => <tr key={i.id}><td>☐</td><td>{i.sku}</td><td>{i.title}</td><td style={{ textAlign: "right" }}>{i.quantity}</td></tr>)}</tbody>
+      </table>
+      <p>{units} item{units === 1 ? "" : "s"} in total. Packed by: ____________</p>
+    </div>
+    <div className={`docs${last ? "" : " pb"}`}>
+      <div className="label">
+        <Barcode value={o.number} />
+        <div><b>{o.number}</b>{o.carrier ? ` · ${o.carrier}${o.trackingNumber ? ` ${o.trackingNumber}` : ""}` : ""}</div>
+        <div className="to"><b>To:</b> {a.firstName} {a.lastName}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ""}<br />{a.city}{a.region ? `, ${a.region}` : ""}{a.postcode ? ` ${a.postcode}` : ""}<br />{a.country} · {a.phone}</div>
+        {cashDue ? <div className="cod">COLLECT {money(o.total, o.currency)} CASH</div> : <div><b>Prepaid.</b> Nothing to collect.</div>}
+        <div className="date" style={{ whiteSpace: "pre-line" }}><b>From:</b> {s.name}{s.returnAddress ? `\n${s.returnAddress}` : ""}</div>
+      </div>
+    </div>
+  </>);
+}
