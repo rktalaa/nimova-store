@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/admin-auth";
+import { can, currentAdmin, requireAdmin } from "@/lib/admin-auth";
 import { CatalogError, importProducts, saveProduct, type ImportResult } from "@/lib/admin-catalog";
 import { toMinor } from "@/lib/money";
 import { UploadError, uploadImage } from "@/lib/upload";
@@ -86,7 +86,9 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
 }
 
 export async function uploadImageAction(form: FormData): Promise<{ url?: string; error?: string }> {
-  const me = await requireAdmin("products");
+  // Product pictures, and also logos, favicons and home block pictures for people with CMS access only.
+  const who = await currentAdmin();
+  const me = who && can(who, "cms") && !can(who, "products") ? who : await requireAdmin("products");
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose an image first." };
   try {

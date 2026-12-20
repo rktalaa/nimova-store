@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db, t } from "@/db";
 import { stripeReady } from "./stripe";
-import { stockFor } from "./routes";
+import { stockForCountry } from "./routes";
 
 export const COUNTRY_COOKIE = "nimova_country";
 export const DEFAULT_COUNTRY = "AE";
@@ -12,7 +12,7 @@ export type ProductView = typeof t.products.$inferSelect & {
   images: { url: string; alt: string | null }[];
   price: number | null; // minor units in the shopper's currency, null if not sold there
   compareAt: number | null; // the old price, shown struck through when higher than price
-  soldOut: boolean; // no free stock in any warehouse that ships to the shopper's country
+  soldOut: boolean; // counted stock, and none free in any warehouse that ships to the shopper's country
 };
 
 /** Whether a country takes card payments now: Stripe is set up and cards are switched on there. */
@@ -49,14 +49,15 @@ export async function listProducts(country: Country, handles?: string[]): Promis
     db().select().from(t.productImages).where(inArray(t.productImages.productId, ids)).orderBy(asc(t.productImages.position)),
     db().select().from(t.productPrices).where(and(inArray(t.productPrices.productId, ids), eq(t.productPrices.currency, country.currency))),
     // A stock read that fails must not take the shop down: products then show as on sale, as before.
-    stockFor(country, ids).catch((e) => { console.error("stock read failed", e); return null; }),
+    stockForCountry(country, ids).catch((e) => { console.error("stock read failed", e); return null; }),
   ]);
   const views = rows.map((p) => ({
     ...p,
     images: images.filter((i) => i.productId === p.id).map(({ url, alt }) => ({ url, alt })),
     price: prices.find((x) => x.productId === p.id)?.amount ?? null,
     compareAt: prices.find((x) => x.productId === p.id)?.compareAt ?? null,
-    soldOut: stock ? (stock.get(p.id) ?? 0) <= 0 : false,
+    // Same rule as the cart and checkout: only stock the team has counted can be sold out (lib/routes.ts).
+    soldOut: !!stock?.get(p.id)?.soldOut,
   }));
   return handles?.length ? handles.map((h) => views.find((v) => v.handle === h)).filter((v): v is ProductView => !!v) : views;
 }
