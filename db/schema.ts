@@ -45,6 +45,11 @@ export const products = pgTable("products", {
   seoTitle: text("seo_title"), // search result title; empty = the product title
   seoDescription: text("seo_description"), // search result description; empty = the short line
   // --- end admin stream ---
+  pairsWith: jsonb("pairs_with").$type<string[]>().notNull().default([]), // handles shown under "Pairs well with"; empty = the store picks
+  sizeGuide: text("size_guide"), // optional guides shown in the product page's accordion, written by the team
+  materials: text("materials"),
+  care: text("care"),
+  faq: jsonb("faq").$type<{ q: string; a: string }[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -229,6 +234,15 @@ export const orderNotes = pgTable("order_notes", {
   byEmail: text("by_email"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("order_notes_order").on(t.orderId, t.createdAt)]);
+/** Shoppers waiting for a sold-out product, emailed once when it is back (if back in stock emails are on). */
+export const backInStock = pgTable("back_in_stock", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  country: text("country").notNull(), // the shop they were on, so the email waits for stock that ships there
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }), // empty while they wait
+}, (t) => [uniqueIndex("back_in_stock_one").on(t.productId, t.email, t.country)]);
 
 export const newsletter = pgTable("newsletter", {
   email: text("email").primaryKey(),

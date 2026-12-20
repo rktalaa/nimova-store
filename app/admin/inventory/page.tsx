@@ -2,6 +2,10 @@ import Link from "next/link";
 import { can, requireAdmin } from "@/lib/admin-auth";
 import { stockGrid, stockLedger } from "@/lib/admin-stock";
 import { CountsForm, LowStockForm } from "./counts-form";
+import { waitlistCounts } from "@/lib/back-in-stock";
+import { emailReady } from "@/lib/email";
+import { getSetting, settingRow } from "@/lib/settings";
+import { backInStockSettingAction } from "../stock-actions";
 
 export const metadata = { title: "Inventory" };
 export const dynamic = "force-dynamic";
@@ -15,7 +19,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const q = (sp.q ?? "").trim().toLowerCase().slice(0, 80);
   const pid = Number(sp.p) || undefined;
   const wh = /^[A-Z0-9-]{2,20}$/.test(sp.w ?? "") ? sp.w : undefined;
-  const [grid, ledger] = await Promise.all([stockGrid(), stockLedger({ limit: 100, productId: pid, warehouse: wh })]);
+  const [grid, ledger, waiting, bisOn, bisRow] = await Promise.all([stockGrid(), stockLedger({ limit: 100, productId: pid, warehouse: wh }), waitlistCounts(), getSetting("back_in_stock_emails"), settingRow("back_in_stock_emails")]);
   let rows = q ? grid.rows.filter((r) => `${r.title} ${r.sku} ${r.handle}`.toLowerCase().includes(q)) : grid.rows;
   if (sp.low) rows = rows.filter((r) => r.low);
   const lowCount = grid.rows.filter((r) => r.status === "active" && r.low).length;
@@ -33,9 +37,18 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       {!grid.warehouses.length ? (
         <div className="panel"><p style={{ margin: 0 }}>No warehouses in use yet. {can(me, "warehouses") ? <Link href="/admin/warehouses">Add one in Warehouses</Link> : "Ask the owner to add one in Warehouses"}.</p></div>
       ) : (
-        <CountsForm warehouses={grid.warehouses} names={grid.names} rows={rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, status: r.status, cells: r.cells, total: r.total, lowAt: r.lowAt, low: r.low }))} />
+        <CountsForm warehouses={grid.warehouses} names={grid.names} rows={rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, status: r.status, cells: r.cells, total: r.total, lowAt: r.lowAt, low: r.low, waiting: waiting.get(r.id) ?? 0 }))} />
       )}
       <LowStockForm value={grid.lowDefault} />
+      <div className="panel">
+        <h3 style={{ marginTop: 0 }}>Back in stock emails</h3>
+        <p style={{ marginTop: 0 }}>When a product is sold out, shoppers can leave their email on its page. With this on, they get one email when free stock for their country goes from none to some, after you save counts here. With it off, they keep waiting and nobody is emailed.</p>
+        <p className="date">Status: <b>{bisOn ? "On" : "Off"}</b>{bisRow ? ` · changed by ${bisRow.updatedBy ?? "someone"} on ${when(bisRow.updatedAt)}` : " · never switched on"}.{!emailReady() && " Email isn't connected, so nothing would be sent."} The wording is under Emails, as &quot;Back in stock&quot;. Waiting now: {[...waiting.values()].reduce((a, b) => a + b, 0)} {[...waiting.values()].reduce((a, b) => a + b, 0) === 1 ? "shopper" : "shoppers"}, shown per product in the grid above.</p>
+        <form action={backInStockSettingAction} className="row" style={{ marginBottom: 0, gap: 12, justifyContent: "flex-start" }}>
+          <label className="jr-switch"><input type="checkbox" name="emails" defaultChecked={bisOn} /> Email waiting shoppers when a product is back in stock</label>
+          <button className="btn sm">Save</button>
+        </form>
+      </div>
       <div className="panel" id="ledger">
         <div className="row" style={{ alignItems: "center", marginBottom: 8 }}>
           <h3 style={{ margin: 0 }}>Stock log</h3>

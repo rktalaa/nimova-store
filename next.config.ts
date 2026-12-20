@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/collections", destination: "/collections/all", permanent: true },
+      { source: "/shop", destination: "/collections/all", permanent: true },
       { source: "/collections/:handle((?!all$).*)", destination: "/collections/all", permanent: false },
       { source: "/blogs", destination: "/blogs/news", permanent: true },
     ];

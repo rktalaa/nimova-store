@@ -11,6 +11,10 @@ export const SETTINGS = {
   fx_rates: {} as Record<string, number>, // rate helper: 1 AED in each currency, e.g. { SAR: 1.02 }; empty = worked out from current prices
   fx_round: "99" as "99" | "00", // rate helper rounding: 49.99 or 50.00
   email_reply_to: "" as string, // where replies to store emails go; empty = the from address
+  // Off until the team switches it on: when on, shoppers waiting for a sold-out product get one email once it is back.
+  back_in_stock_emails: false as boolean,
+  // Orders placed before this time (Gulf time, 24-hour HH:MM) leave the same day; later ones count from the next day.
+  dispatch_cutoff: "14:00" as string,
 };
 export type SettingKey = keyof typeof SETTINGS;
 

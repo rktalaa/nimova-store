@@ -4,13 +4,14 @@ import { adminProducts, catalogSetup } from "@/lib/admin-catalog";
 import { stockByProduct } from "@/lib/admin-stock";
 import { money } from "@/lib/money";
 import { ProductList } from "./product-list";
+import { waitlistCounts } from "@/lib/back-in-stock";
 
 export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
 export default async function Products() {
   await requireAdmin("products");
-  const [products, { currencies }, stock] = await Promise.all([adminProducts(), catalogSetup(), stockByProduct()]);
+  const [products, { currencies }, stock, waiting] = await Promise.all([adminProducts(), catalogSetup(), stockByProduct(), waitlistCounts()]);
   const main = currencies[0] ?? "AED";
   const many = stock.warehouses.length > 1;
   return (
@@ -31,7 +32,7 @@ export default async function Products() {
           id: p.id, title: p.title, handle: p.handle, sku: p.sku, status: p.status, image: p.images[0]?.url ?? "",
           price: p.prices[main] ? money(p.prices[main].amount, main) : "Not set",
           stock: stock.warehouses.map((w) => ({ w, onHand: s?.cells[w]?.onHand ?? 0, free: s?.cells[w]?.free ?? 0 })),
-          total: { onHand: s?.total.onHand ?? 0, free: s?.total.free ?? 0 }, low: !!s?.low && p.status === "active", lowAt: s?.lowAt ?? stock.lowDefault,
+          total: { onHand: s?.total.onHand ?? 0, free: s?.total.free ?? 0 }, low: !!s?.low && p.status === "active", lowAt: s?.lowAt ?? stock.lowDefault, waiting: waiting.get(p.id) ?? 0,
         };
       })} />
     </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Barlow, Inter } from "next/font/google";
 import "./globals.css";
 import "./styles/admin.css";
+import "./styles/shop.css";
 import { CartProvider } from "@/components/cart";
 import { siteUrl } from "@/lib/site";
 

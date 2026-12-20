@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useId, useState } from "react";
 
 /** The address the shopper sees. Cached pages are built at /s/{country}/..., so that part is dropped. */
 const useShopPath = () => (usePathname() ?? "/").replace(/^\/s\/[A-Z]{2}(?=\/|$)/, "") || "/";
@@ -44,10 +44,47 @@ export function CountryPicker({ current, options }: { current: string; options: 
 function SearchInner({ className }: { className?: string }) {
   const q = useSearchParams()?.get("q") ?? "";
   const onSearch = useShopPath() === "/search";
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [items, setItems] = useState<{ handle: string; title: string }[]>([]);
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(-1);
+  const id = useId();
+  // Suggestions as you type: product titles only, asked for once typing pauses.
+  useEffect(() => {
+    const term = text.trim();
+    if (term.length < 2) { setItems([]); return; }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctl.signal }).then((r) => r.json())
+        .then((d: { items?: { handle: string; title: string }[] }) => { setItems(d.items ?? []); setHi(-1); }).catch(() => {});
+    }, 200);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [text]);
+  const show = open && items.length > 0 && text.trim().length >= 2;
   return (
-    <form className={`search ${className ?? ""}`} action="/search" role="search">
+    <form className={`search ${className ?? ""}`} action="/search" role="search" onSubmit={(e) => {
+      if (show && hi >= 0 && items[hi]) { e.preventDefault(); setOpen(false); router.push(`/products/${items[hi].handle}`); }
+    }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input type="search" name="q" defaultValue={onSearch ? q : ""} key={onSearch ? q : "x"} placeholder="Search bowls, spoons, cups…" aria-label="Search the store" enterKeyHint="search" autoComplete="off" />
+      <input type="search" name="q" defaultValue={onSearch ? q : ""} key={onSearch ? q : "x"} placeholder="Search bowls, spoons, cups…" aria-label="Search the store" enterKeyHint="search" autoComplete="off"
+        role="combobox" aria-expanded={show} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={show && hi >= 0 ? `${id}-${hi}` : undefined}
+        onChange={(e) => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (!show) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => (h + 1) % items.length); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => (h <= 0 ? items.length - 1 : h - 1)); }
+          else if (e.key === "Escape") setOpen(false);
+        }} />
+      {show && (
+        <ul className="suggest" id={`${id}-list`} role="listbox" aria-label="Suggestions">
+          {items.map((it, i) => (
+            <li key={it.handle} id={`${id}-${i}`} role="option" aria-selected={i === hi}>
+              <Link href={`/products/${it.handle}`} className={i === hi ? "on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(false)}>{it.title}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }
@@ -82,6 +119,7 @@ export function MobileMenu({ links, children }: { links: { href: string; label: 
             </button>
           </div>
           {links.map((l) => <Link key={l.href} href={l.href} className={path === l.href ? "on" : ""} tabIndex={open ? 0 : -1}>{l.label}</Link>)}
+          <Link href="/wishlist" className={path === "/wishlist" ? "on" : ""} tabIndex={open ? 0 : -1}>Wishlist</Link>
           <Link href="/account" tabIndex={open ? 0 : -1}>My account</Link>
           {children && <div className="drawer-foot">{children}</div>}
         </nav>

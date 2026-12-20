@@ -10,6 +10,7 @@ import { logActivity, productSnapshot } from "@/lib/activity";
 import { and, eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { getSetting, setSetting } from "@/lib/settings";
+import { notifyBackInStock, waitingStock, waitlistCounts } from "@/lib/back-in-stock";
 
 /** The product form sends one JSON payload with prices in normal units (AED 49, not 4900). */
 const payloadSchema = z.object({
@@ -23,6 +24,9 @@ const payloadSchema = z.object({
   videos: z.array(z.string()).max(10).default([]),
   // --- admin stream: stock alert, packed size (cm) and search fields ---
   extra: z.object({ lowStockAt: z.string(), lengthCm: z.string(), widthCm: z.string(), heightCm: z.string(), seoTitle: z.string(), seoDescription: z.string() }).partial().optional(),
+  pairsWith: z.array(z.string()).max(8).default([]),
+  sizeGuide: z.string().default(""), materials: z.string().default(""), care: z.string().default(""),
+  faq: z.array(z.object({ q: z.string(), a: z.string() })).max(20).default([]),
 });
 
 /** The admin stream's form fields as saved: sizes in whole millimetres, empty boxes as null. */
@@ -63,6 +67,9 @@ export async function saveProductAction(_: string | null, form: FormData): Promi
       prices,
       videos: p.videos.map((v) => v.trim()).filter(Boolean),
       extra: extraFields(p.extra),
+      pairsWith: [...new Set(p.pairsWith.map((h) => h.trim()).filter((h) => h && h !== p.handle.trim()))],
+      sizeGuide: orNull(p.sizeGuide), materials: orNull(p.materials), care: orNull(p.care),
+      faq: p.faq.map((x) => ({ q: x.q.trim(), a: x.a.replace(/\r\n/g, "\n").trim() })).filter((x) => x.q || x.a),
     });
     id = saved.id;
     const after = await productSnapshot(id);
@@ -101,7 +108,9 @@ export async function importAction(_: ImportResult | { error: string } | null, f
   if (file.size > 3 * 1024 * 1024) return { error: "The file must be under 3 MB." };
   const cur = String(form.get("currency") ?? "AED").toUpperCase();
   if (!/^[A-Z]{3}$/.test(cur)) return { error: "Pick the currency of the Shopify prices." };
+  const waiting = await waitlistCounts().then((m) => waitingStock([...m.keys()])).catch(() => new Map());
   const res = await importProducts(await file.text(), { shopifyCurrency: cur, copyImages: form.get("copyImages") === "on" });
+  if (res.created.length || res.updated.length) await notifyBackInStock(waiting);
   if (res.created.length || res.updated.length)
     await logActivity(me, { area: "products", action: "imported", entity: file.name.slice(0, 200),
       summary: `Imported products from ${file.name.slice(0, 120)}: ${res.created.length} added, ${res.updated.length} updated`, after: { created: res.created, updated: res.updated } });

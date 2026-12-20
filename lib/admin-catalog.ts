@@ -71,6 +71,12 @@ export const productSchema = z.object({
     seoDescription: z.string().max(320, "Keep the search description under 320 characters (about 155 shows in Google).").nullable(),
   }).partial().optional(),
   // --- end admin stream ---
+  // Set from the product form only; the CSV import leaves them as they are.
+  pairsWith: z.array(z.string().max(120).regex(handleRe, "Pick \"Pairs well with\" products from the list.")).max(8, "Pick up to 8 products to pair with.").optional(),
+  sizeGuide: z.string().max(3000).nullable().optional(),
+  materials: z.string().max(3000).nullable().optional(),
+  care: z.string().max(3000).nullable().optional(),
+  faq: z.array(z.object({ q: z.string().min(1, "Each question needs words.").max(300), a: z.string().min(1, "Each question needs an answer.").max(2000) })).max(20).optional(),
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
@@ -84,6 +90,11 @@ export async function saveProduct(raw: ProductInput, stockReason = "Product edit
     lead: p.lead, points: p.points, body: p.body, weightGrams: p.weightGrams, tags: p.tags,
     ...(p.videos ? { videos: p.videos } : {}), // left alone when not given (CSV import)
     ...(p.extra ?? {}), // admin stream: stock alert, packed size, search fields; only the ones given
+    ...(p.pairsWith ? { pairsWith: p.pairsWith } : {}),
+    ...(p.sizeGuide !== undefined ? { sizeGuide: p.sizeGuide } : {}),
+    ...(p.materials !== undefined ? { materials: p.materials } : {}),
+    ...(p.care !== undefined ? { care: p.care } : {}),
+    ...(p.faq ? { faq: p.faq } : {}),
   };
   const clash = await db().select({ id: t.products.id, handle: t.products.handle, sku: t.products.sku }).from(t.products)
     .where(inArray(t.products.handle, [p.handle]));

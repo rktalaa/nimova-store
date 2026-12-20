@@ -1,0 +1,73 @@
+/* Shop, collection, product and search pages: sold out, wishlist, filters, stages, delivery date, guides, suggestions. */
+
+/* Product cards: the heart sits over the photo, outside the card's link. */
+.card-w{position:relative}
+.wish-btn{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);color:#151515;display:grid;place-items:center;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.wish-btn:hover{color:#c2410c}.wish-btn.on{color:#c2410c}
+.card-w.sold .card .ph img{opacity:.55}
+.card .sold-tag{position:absolute;left:8px;bottom:8px;background:#151515;color:#fff;font-size:11px;font-weight:600;border-radius:99px;padding:3px 10px;z-index:1}
+
+/* Product page */
+.pdp-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}
+.wish-btn.pdp-wish{position:static;flex:none;width:42px;height:42px;background:var(--soft);border:1px solid var(--line);box-shadow:none;color:var(--ink)}
+.wish-btn.pdp-wish.on{color:#c2410c}
+.eta-left{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.bis{display:grid;gap:12px;margin:8px 0 4px}
+.bis>.btn{width:100%}
+.bis form{display:grid;gap:6px}
+.bis label{font-size:15px;font-weight:500}
+.bis-row{display:flex;gap:8px}
+.bis-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:46px;background:var(--bg);color:var(--ink)}
+.bis-row .btn{flex:none}
+.bis-done{background:var(--soft);border-radius:12px;padding:12px 14px;margin:0}
+.pdp-acc{margin-top:20px;border-top:1px solid var(--line)}
+.pdp-acc details{border-bottom:1px solid var(--line)}
+.pdp-acc summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 2px;font-weight:500;min-height:48px}
+.pdp-acc summary::-webkit-details-marker{display:none}
+.pdp-acc summary::after{content:"+";font-size:22px;line-height:1;color:var(--mute)}
+.pdp-acc details[open] summary::after{content:"−"}
+.pdp-acc .desc{padding:0 2px 12px}.pdp-acc .desc p{margin:0 0 10px}
+.faq-qa+.faq-qa{border-top:1px dashed var(--line);padding-top:10px}
+
+/* Shop by stage */
+.stage-row{margin:4px 0 18px}
+.stage-h{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.stage-links{display:flex;gap:10px;flex-wrap:wrap}
+.stage-links a{display:grid;gap:2px;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:10px 16px;background:var(--soft);min-width:140px}
+.stage-links a small{color:var(--mute);font-size:12.5px}
+.stage-links a.gift{background:var(--peach)}
+.stage-links a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.stage-links a.on small{color:inherit;opacity:.8}
+
+/* Filters and sort */
+.filters{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end;margin:0 0 10px}
+.filters label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.filters select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);min-width:150px}
+.filters .f-check{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:40px}
+.filters .f-check input{width:18px;height:18px}
+.f-count{font-size:14px;color:var(--mute);margin:0 0 14px}.f-count .link{min-height:0}
+.grid>.gi{display:block}.grid>.gi[hidden]{display:none}
+
+/* Search suggestions */
+.search{position:relative}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;list-style:none;margin:0;padding:6px;background:#fff;color:#111;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.suggest a{display:block;padding:10px 12px;border-radius:9px;text-decoration:none;font-size:15px;line-height:1.3}
+.suggest a:hover,.suggest a.on{background:#f3f1ec}
+
+/* Wishlist */
+.wl-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.wl-head h1{margin:0}
+.wl-empty{background:var(--soft);border-radius:12px;padding:20px;margin-top:16px}.wl-empty p{margin-top:0}
+
+@media(max-width:920px){.tools .wish{display:none}}
+@media(max-width:760px){
+  .wish-btn{width:32px;height:32px;top:6px;right:6px}.wish-btn svg{width:17px;height:17px}
+  .stage-links{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * clamp(16px,3vw,40px));padding:0 clamp(16px,3vw,40px)}
+  .stage-links::-webkit-scrollbar{display:none}
+  .stage-links a{min-width:128px;flex:none;padding:9px 14px}
+  .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .filters select{min-width:0;width:100%}
+  .filters .f-check{grid-column:1/-1;min-height:32px}
+}
+@media(max-width:500px){
+  .bis-row{flex-direction:column}.bis-row .btn{width:100%}
+}

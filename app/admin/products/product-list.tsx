@@ -5,7 +5,7 @@ import { bulkProductsAction } from "../catalog-actions";
 
 type Row = {
   id: number; title: string; handle: string; sku: string; status: string; image: string; price: string;
-  stock: { w: string; onHand: number; free: number }[]; total: { onHand: number; free: number }; low: boolean; lowAt: number;
+  stock: { w: string; onHand: number; free: number }[]; total: { onHand: number; free: number }; low: boolean; lowAt: number; waiting?: number;
 };
 
 /** The product table, with tick boxes for changing the status or prices of several products at once. */
@@ -44,6 +44,7 @@ export function ProductList({ rows, main, currencies, warehouses }: { rows: Row[
             <th></th><th>Product</th><th>SKU</th><th>Status</th><th className="num">Price ({main})</th>
             {warehouses.map((w) => <th key={w} className="num">{w}<br /><span className="date">on hand · free</span></th>)}
             {many && <th className="num">Total<br /><span className="date">on hand · free</span></th>}
+            <th className="num" title="Shoppers waiting for a back in stock email">Waiting</th>
           </tr></thead>
           <tbody>
             {rows.map((p) => (
@@ -57,9 +58,10 @@ export function ProductList({ rows, main, currencies, warehouses }: { rows: Row[
                 <td className="num">{p.price}</td>
                 {p.stock.map((s) => <td key={s.w} className={`num ${s.free < 0 ? "neg" : ""}`}>{s.onHand} · {s.free}</td>)}
                 {many && <td className={`num ${p.total.free < 0 ? "neg" : ""}`}><b>{p.total.onHand} · {p.total.free}</b></td>}
+                <td className="num">{p.waiting ?? 0}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6 + warehouses.length + (many ? 1 : 0)} className="date">No products yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={7 + warehouses.length + (many ? 1 : 0)} className="date">No products yet.</td></tr>}
           </tbody>
         </table>
       </div>

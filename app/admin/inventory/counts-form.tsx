@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { saveCountsAction, saveLowStockAction } from "../stock-actions";
 
 type Cell = { onHand: number; held: number; free: number };
-type Row = { id: number; title: string; sku: string; status: string; cells: Record<string, Cell>; total: Cell; lowAt: number; low: boolean };
+type Row = { id: number; title: string; sku: string; status: string; cells: Record<string, Cell>; total: Cell; lowAt: number; low: boolean; waiting?: number };
 
 export function CountsForm({ rows, warehouses, names }: { rows: Row[]; warehouses: string[]; names: Record<string, string> }) {
   const [res, act, pending] = useActionState(saveCountsAction, null);
@@ -16,7 +16,7 @@ export function CountsForm({ rows, warehouses, names }: { rows: Row[]; warehouse
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td><strong>{r.title}</strong>{r.status !== "active" && <span className="st" style={{ marginLeft: 6 }}>{r.status}</span>}<br /><span className="date">{r.sku}</span>
+              <td><strong>{r.title}</strong>{r.status !== "active" && <span className="st" style={{ marginLeft: 6 }}>{r.status}</span>}<br /><span className="date">{r.sku}{r.waiting ? ` · ${r.waiting} waiting for restock` : ""}</span>
                 {r.low && <><br /><span className="adm-flag">{r.total.free < 0 ? "Oversold" : "Low"}: free {r.total.free}, alert at {r.lowAt}</span></>}</td>
               {warehouses.map((w) => {
                 const c = r.cells[w] ?? { onHand: 0, held: 0, free: 0 };
