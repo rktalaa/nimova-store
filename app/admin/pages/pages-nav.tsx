@@ -4,9 +4,10 @@ const ITEMS = [
   { key: "blogs", label: "Blogs", href: "/admin/journal" },
   { key: "policies", label: "Policies", href: "/admin/pages/policies" },
   { key: "site", label: "Store pages", href: "/admin/pages/site" },
+  { key: "redirects", label: "Redirects", href: "/admin/pages/redirects" },
 ] as const;
 
-/** The tabs inside Pages: Blogs (the journal), Policies and Store pages. */
+/** The tabs inside Pages: Blogs (the journal), Policies, Store pages and Redirects. */
 export function PagesNav({ active }: { active: (typeof ITEMS)[number]["key"] }) {
   return (
     <div className="pg-nav" role="tablist" aria-label="Pages">

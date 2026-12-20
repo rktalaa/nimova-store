@@ -1,22 +1,21 @@
 import Link from "next/link";
-import { BottomNav, CartLink, CountryPicker, MobileMenu, NewsletterForm, OfferStrip, SearchBox } from "@/components/header-bits";
+import { BottomNav, CartLink, CountryPicker, MobileMenu, NewsletterForm, OfferStrip, Perks, SearchBox, SearchToggle } from "@/components/header-bits";
+import { CookieConsent, CookieSettingsLink } from "@/components/consent";
 import { siteOffer } from "@/lib/discounts";
 import { money } from "@/lib/money";
 import { countryFor, listCountries } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe";
 import { WishlistLink } from "@/components/wishlist";
-
-const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/collections/all", label: "Shop" },
-  { href: "/blogs/news", label: "Blogs" },
-  { href: "/pages/contact", label: "Contact" },
-  { href: "/pages/about-us", label: "About Us" },
-];
+import { NAV, defaultFooter, getAnalytics, getTheme, themeCss } from "@/lib/theme";
 
 /** The shop's header, offer strip, footer and phone menu around a page, for one country. */
 export async function ShopFrame({ cc, children }: { cc: string; children: React.ReactNode }) {
-  const [countries, country] = await Promise.all([listCountries(), countryFor(cc)]);
+  const [countries, country, theme, analytics] = await Promise.all([listCountries(), countryFor(cc), getTheme(), getAnalytics()]);
+  // Menu, footer, colours and fonts come from the admin's Theme page; anything not set there is the built-in look.
+  const nav = theme.nav?.length ? theme.nav : NAV;
+  const footer = theme.footer ?? await defaultFooter();
+  const css = themeCss(theme);
+  const logo = theme.logoUrl ? <img src={theme.logoUrl} alt="nimova" /> : "nimova";
   const offer = country.enabled ? await siteOffer(country.code, country.currency) : null;
   const testMode = publishableKey().startsWith("pk_test"); // only when a test key is actually in use
   const picker = countries.map((c) => ({ code: c.code, currency: c.currency, name: c.name }));
@@ -28,19 +27,24 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
   ].filter(Boolean) : [];
   return (
     <>
+          {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
           {testMode && <div className="note">Test store. Payments run in Stripe test mode, so no real money moves.</div>}
+          {theme.announcement && <div className="announce"><div className="wrap">
+            {theme.announcementHref ? <Link href={theme.announcementHref}>{theme.announcement}</Link> : <span>{theme.announcement}</span>}
+          </div></div>}
           {offer && <OfferStrip text={offer.text} code={offer.code} />}
           <header className="site-header">
             <div className="wrap">
-              <MobileMenu links={NAV}>
+              <MobileMenu links={nav} logo={theme.logoUrl}>
                 <CountryPicker current={country.code} options={picker} />
               </MobileMenu>
-              <Link className="logo" href="/">nimova</Link>
+              <Link className={theme.logoUrl ? "logo logo-img" : "logo"} href="/">{logo}</Link>
               <nav className="site-nav" aria-label="Main">
-                {NAV.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+                {nav.map((l) => <Link key={l.href + l.label} href={l.href}>{l.label}</Link>)}
               </nav>
               <SearchBox className="search-top" />
               <div className="tools">
+                <SearchToggle />
                 <CountryPicker current={country.code} options={picker} />
                 <Link className="icon acct" href="/account" aria-label="Account">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
@@ -51,7 +55,7 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
             </div>
             <div className="wrap search-row"><SearchBox /></div>
           </header>
-          {perks.length > 0 && <div className="perks"><div className="wrap">{perks.map((x) => <span key={x}>{x}</span>)}</div></div>}
+          {perks.length > 0 && <Perks items={perks} />}
           <main>{children}</main>
           <footer className="site-footer">
             <div className="wrap">
@@ -60,26 +64,11 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
                 <NewsletterForm />
               </div>
               <div className="foot-cols">
-                <div><h3>Shop</h3><ul>
-                  <li><Link href="/collections/all">All products</Link></li>
-                  <li><Link href="/products/mealtime-starter-set">Weaning set</Link></li>
-                  <li><Link href="/products/3-in-1-baby-bowl">Suction bowls</Link></li>
-                  <li><Link href="/products/firsthold-spoon-fork">Spoon &amp; fork</Link></li>
-                </ul></div>
-                <div><h3>Nimova</h3><ul>
-                  <li><Link href="/pages/about-us">About us</Link></li>
-                  <li><Link href="/pages/how-we-develop-our-products">How we make our products</Link></li>
-                  <li><Link href="/blogs/news">Journal</Link></li>
-                  <li><Link href="/account">My account</Link></li>
-                </ul></div>
-                <div><h3>Help</h3><ul>
-                  <li><Link href="/pages/contact">Contact us</Link></li>
-                  <li><Link href="/orders/lookup">Find your order</Link></li>
-                  <li><Link href="/pages/faq">FAQs</Link></li>
-                  <li><Link href="/policies/shipping-policy">Shipping</Link></li>
-                  <li><Link href="/policies/refund-policy">Returns and refunds</Link></li>
-                  <li><a href="mailto:care@nimovababy.com">care@nimovababy.com</a></li>
-                </ul></div>
+                {footer.map((col, i) => (
+                  <div key={i}>{col.title && <h3>{col.title}</h3>}<ul>
+                    {col.links.map((l) => <li key={l.href + l.label}>{/^(https|mailto):/.test(l.href) ? <a href={l.href}>{l.label}</a> : <Link href={l.href}>{l.label}</Link>}</li>)}
+                  </ul></div>
+                ))}
                 <div><h3>Follow us</h3>
                   <div className="socials">
                     <a href="https://www.instagram.com/nimovababyessentials" aria-label="Instagram" rel="noopener" target="_blank"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg></a>
@@ -90,11 +79,12 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
               </div>
               <div className="foot">
                 <span>© {new Date().getFullYear()} Nimova. All rights reserved.</span>
-                <span><Link href="/policies/privacy-policy">Privacy policy</Link> · <Link href="/policies/terms-of-service">Terms of service</Link></span>
+                <span><Link href="/policies/privacy-policy">Privacy policy</Link> · <Link href="/policies/terms-of-service">Terms of service</Link>{(analytics.ga4 || analytics.metaPixel) && <> · <CookieSettingsLink /></>}</span>
               </div>
             </div>
           </footer>
           <BottomNav />
+          {(analytics.ga4 || analytics.metaPixel) && <CookieConsent ga4={analytics.ga4} metaPixel={analytics.metaPixel} />}
     </>
   );
 }

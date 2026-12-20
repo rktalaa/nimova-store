@@ -94,7 +94,7 @@ export function SearchBox({ className }: { className?: string }) {
 }
 
 /** The menu button and slide-in menu on phones. */
-export function MobileMenu({ links, children }: { links: { href: string; label: string }[]; children?: React.ReactNode }) {
+export function MobileMenu({ links, logo, children }: { links: { href: string; label: string }[]; logo?: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useShopPath();
   useEffect(() => setOpen(false), [path]);
@@ -113,12 +113,12 @@ export function MobileMenu({ links, children }: { links: { href: string; label: 
       <div className={open ? "drawer open" : "drawer"} aria-hidden={!open}>
         <div className="drawer-bg" onClick={() => setOpen(false)} />
         <nav className="drawer-panel" aria-label="Menu">
-          <div className="drawer-top"><span className="logo">nimova</span>
+          <div className="drawer-top"><span className={logo ? "logo logo-img" : "logo"}>{logo ? <img src={logo} alt="nimova" /> : "nimova"}</span>
             <button type="button" className="icon" aria-label="Close menu" onClick={() => setOpen(false)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
-          {links.map((l) => <Link key={l.href} href={l.href} className={path === l.href ? "on" : ""} tabIndex={open ? 0 : -1}>{l.label}</Link>)}
+          {links.map((l) => <Link key={l.href + l.label} href={l.href} className={path === l.href ? "on" : ""} tabIndex={open ? 0 : -1}>{l.label}</Link>)}
           <Link href="/wishlist" className={path === "/wishlist" ? "on" : ""} tabIndex={open ? 0 : -1}>Wishlist</Link>
           <Link href="/account" tabIndex={open ? 0 : -1}>My account</Link>
           {children && <div className="drawer-foot">{children}</div>}
@@ -167,7 +167,8 @@ export function OfferStrip({ text, code }: { text: string; code: string }) {
   return (
     <div className="offer-strip">
       <div className="wrap">
-        <span>{text} with code</span>
+        {/* On phones the line stays on one row: "with code" drops and long text ends in "…", the code stays. */}
+        <span className="offer-text">{text}<span className="offer-with"> with code</span></span>
         <button type="button" className="offer-code" aria-label={`Copy code ${code}`} onClick={async () => {
           try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* copying isn't allowed here */ }
         }}>
@@ -189,5 +190,49 @@ export function CopyCode({ code }: { code: string }) {
       <span className="ho-code-l">Use code</span>{code}
       <span className="offer-copy">{copied ? "Copied" : "Copy"}</span>
     </button>
+  );
+}
+
+/** The search icon in the phone header. It opens the search field under the header and puts the cursor in it;
+ * computers keep the search bar in the header and never see this button. */
+export function SearchToggle() {
+  const [open, setOpen] = useState(false);
+  const path = useShopPath();
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    document.querySelector(".site-header")?.classList.toggle("search-open", open);
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+  return (
+    <button type="button" className="icon search-tog" aria-label={open ? "Close search" : "Search"} aria-expanded={open} onClick={() => {
+      const next = !open;
+      // Shown and focused within the tap itself, so phones open the keyboard straight away.
+      document.querySelector(".site-header")?.classList.toggle("search-open", next);
+      if (next) document.querySelector<HTMLInputElement>(".site-header .search-row input")?.focus();
+      setOpen(next);
+    }}>
+      {open
+        ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>}
+    </button>
+  );
+}
+
+/** The promises under the header. Computers show them all in a row; phones show one at a time, changing every few
+ * seconds (or just the first, for people who turn off motion). */
+export function Perks({ items }: { items: string[] }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (items.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setI((n) => (n + 1) % items.length), 4000);
+    return () => window.clearInterval(id);
+  }, [items.length]);
+  return (
+    <div className="perks"><div className="wrap">
+      {items.map((x, n) => <span key={x} className={n === i ? "on" : undefined}>{x}</span>)}
+    </div></div>
   );
 }

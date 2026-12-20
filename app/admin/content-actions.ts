@@ -7,50 +7,16 @@ import { z } from "zod";
 import { db, t } from "@/db";
 import { requireAdmin } from "@/lib/admin-auth";
 import { addBlock, countryCopy, deleteBlock, getBlock, moveBlock, saveBlock } from "@/lib/admin-content";
-import { okImageUrl } from "@/lib/upload";
+import { cleanBlock as clean, dubaiTime, str } from "@/lib/block-clean";
 import { toMinor } from "@/lib/money";
 import { logActivity } from "@/lib/activity";
 import { getSetting, setSetting } from "@/lib/settings";
 
-const KIND: Record<string, string> = { hero: "main banner", banner: "banner", products: "product row", values: "values strip", journal: "journal row", soon: "coming soon row" };
-type Blk = { id: number; type: string; position: number; country: string | null; enabled: boolean; data: Record<string, unknown> };
+const KIND: Record<string, string> = { hero: "main banner", banner: "banner", products: "product row", values: "values strip", journal: "journal row", soon: "coming soon row", tiles: "picture tiles" };
+type Blk = { id: number; type: string; position: number; country: string | null; enabled: boolean; data: Record<string, unknown>; showFrom?: Date | null; showUntil?: Date | null };
 const blockName = (b: Pick<Blk, "id" | "type" | "country">) => `Home ${KIND[b.type] ?? b.type} #${b.id}${b.country ? ` (${b.country} only)` : ""}`;
-const snap = (b: Pick<Blk, "data" | "country" | "enabled" | "position">) => ({ ...b.data, country: b.country ?? "all", shown: b.enabled, position: b.position });
-
-const str = (v: unknown, max = 400) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const okHref = (h: string) => h === "" || /^\/[^/]/.test(h) || /^https:\/\//.test(h);
-
-/** Keeps only the fields each block type uses, and checks links. */
-function clean(type: string, d: Record<string, unknown>): Record<string, unknown> | string {
-  const image = str(d.image, 1000), mobileImage = str(d.mobileImage, 1000), ctaHref = str(d.ctaHref, 500);
-  if (image && !okImageUrl(image)) return "Image links must start with https:// or /.";
-  if (mobileImage && !okImageUrl(mobileImage)) return "The phone picture link must start with https:// or /.";
-  const image2 = str(d.image2, 1000);
-  if (image2 && !okImageUrl(image2)) return "The second picture link must start with https:// or /.";
-  if (!okHref(ctaHref)) return "Button links must start with / (a page on this store) or https://.";
-  switch (type) {
-    case "hero": return { image, mobileImage, title: str(d.title), text: str(d.text, 600), ctaLabel: str(d.ctaLabel, 40), ctaHref,
-      style: str(d.style) === "offer" ? "offer" : "", eyebrow: str(d.eyebrow, 60), highlight: str(d.highlight, 40), highlightSub: str(d.highlightSub, 60),
-      code: str(d.code, 40).toUpperCase().replace(/[^A-Z0-9_-]/g, ""), image2: str(d.style) === "offer" ? image2 : "" };
-    case "banner": return { image, mobileImage, title: str(d.title), text: str(d.text, 600), ctaLabel: str(d.ctaLabel, 40), ctaHref,
-      tone: ["soft", "peach", ""].includes(str(d.tone)) ? str(d.tone) : "", flip: d.flip === true };
-    case "products": return { title: str(d.title), handles: Array.isArray(d.handles) ? d.handles.map((h) => str(h, 120)).filter(Boolean).slice(0, 12) : [] };
-    case "values": return { items: (Array.isArray(d.items) ? d.items : []).slice(0, 6).map((x) => (Array.isArray(x) ? [str(x[0], 80), str(x[1], 300)] : ["", ""])).filter(([h]) => h) };
-    case "journal": return { title: str(d.title), blog: str(d.blog, 60).replace(/[^a-z0-9-]/g, "") || "news" };
-    case "soon": {
-      const items = (Array.isArray(d.items) ? d.items : []).map((x) => {
-        const o = (typeof x === "string" ? { title: x } : x && typeof x === "object" ? x : {}) as Record<string, unknown>;
-        return { title: str(o.title, 120), image: str(o.image, 1000), href: str(o.href, 500) };
-      }).filter((x) => x.title).slice(0, 12);
-      const bad = items.find((x) => x.image && !okImageUrl(x.image));
-      if (bad) return `The picture for ${bad.title} must be a link starting with https:// or /.`;
-      const badHref = items.find((x) => !okHref(x.href));
-      if (badHref) return `The link for ${badHref.title} must start with / (a page on this store) or https://.`;
-      return { title: str(d.title), items };
-    }
-    default: return "Unknown block type.";
-  }
-}
+const when = (d: Date | null | undefined) => (d ? `${d.toLocaleString("en-GB", { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" })} (UAE time)` : "");
+const snap = (b: Pick<Blk, "data" | "country" | "enabled" | "position" | "showFrom" | "showUntil">) => ({ ...b.data, country: b.country ?? "all", shown: b.enabled, position: b.position, showFrom: when(b.showFrom), showUntil: when(b.showUntil) });
 
 export async function saveBlockAction(_: string | null, form: FormData): Promise<string | null> {
   const me = await requireAdmin("cms");
@@ -63,9 +29,12 @@ export async function saveBlockAction(_: string | null, form: FormData): Promise
   if (typeof cleaned === "string") return cleaned;
   const country = str(form.get("country"), 2).toUpperCase() || null;
   const enabled = form.get("enabled") === "on";
-  await saveBlock(id, cleaned, country, enabled);
+  const showFrom = dubaiTime(form.get("showFrom")), showUntil = dubaiTime(form.get("showUntil"));
+  if (showFrom === undefined || showUntil === undefined) return "Pick a full date and time for the schedule, or leave it empty.";
+  if (showFrom && showUntil && showUntil <= showFrom) return "“Show until” must be after “Show from”.";
+  await saveBlock(id, cleaned, country, enabled, { showFrom, showUntil });
   await logActivity(me, { area: "home", action: "edited", entity: blockName({ ...b, country }), summary: `Edited ${blockName({ ...b, country })}`,
-    before: snap(b), after: snap({ data: cleaned, country, enabled, position: b.position }) });
+    before: snap(b), after: snap({ data: cleaned, country, enabled, position: b.position, showFrom, showUntil }) });
   revalidatePath("/", "layout");
   redirect(`/admin/content/${id}?saved=1`);
 }

@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const read = () => Promise.all([
     db().select({ handle: t.products.handle }).from(t.products).where(eq(t.products.status, "active")),
     db().select({ blog: t.posts.blog, handle: t.posts.handle, at: t.posts.publishedAt }).from(t.posts).where(and(isNotNull(t.posts.publishedAt), lte(t.posts.publishedAt, now))),
-    db().select({ handle: t.pages.handle, at: t.pages.updatedAt }).from(t.pages),
+    db().select({ handle: t.pages.handle, at: t.pages.updatedAt }).from(t.pages).where(eq(t.pages.published, true)), // drafts left out
   ]);
   // Without the database (a build with no connection), list the main pages; the next rebuild adds the rest.
   const [products, posts, pages] = await Promise.resolve().then(read).catch(() => [[], [], []] as unknown as Awaited<ReturnType<typeof read>>);

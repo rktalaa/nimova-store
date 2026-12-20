@@ -13,7 +13,7 @@ export const FIXED = new Set(["about-us", "contact", "faq", "how-we-develop-our-
 export const canDelete = (handle: string) => kindOf(handle) === "site" && !FIXED.has(handle);
 
 export async function allPages() {
-  return db().select().from(t.pages).orderBy(asc(t.pages.title));
+  return db().select().from(t.pages).orderBy(asc(t.pages.sortOrder), asc(t.pages.title)); // store pages in footer order
 }
 
 export async function onePage(handle: string) {

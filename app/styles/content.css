@@ -1,0 +1,125 @@
+/* Content stream (Dec 2026): theme hooks, header and offer strip on phones, CMS tiles, blog extras, admin theme page.
+   Loaded right after globals.css, so a rule here with the same selector wins. */
+
+/* ---- Theme: fonts and colours from the admin's Theme page (lib/theme.ts). Unset = the built-in look. ---- */
+:root{--font-head:var(--f-barlow);--font-body:var(--f-inter)}
+.site-header{color:var(--head-ink,#f3f1ec)}
+.site-header>.wrap>.logo,.site-header>.wrap>.burger,.site-header .tools .icon{color:inherit}
+.site-nav a{color:color-mix(in srgb,var(--head-ink,#f3f1ec) 80%,transparent)}.site-nav a:hover{color:var(--head-ink,#fff)}
+.site-header .tools .cpick{border-color:color-mix(in srgb,var(--head-ink,#f3f1ec) 28%,transparent)}
+.btn{background:var(--btn,var(--ink));color:var(--btn-ink,var(--bg))}
+.ho-btn{background:var(--btn,#151515);color:var(--btn-ink,#fff)}
+.offer-strip{background:var(--offer,#2f5d2a);color:var(--offer-ink,#fff)}
+.offer-strip .offer-code{background:rgba(255,255,255,.92)}.offer-strip .offer-code:hover{background:#fff}
+.offer-tag{background:var(--offer,#2f5d2a);color:var(--offer-ink,#fff)}
+.ho-eyebrow{background:var(--sale,#2f5d2a);color:var(--sale-ink,#fff)}
+.pr-off{background:color-mix(in srgb,var(--sale,var(--green)) 12%,transparent);color:var(--sale,var(--green))}
+.logo-img{display:inline-flex;align-items:center}
+.logo-img img{height:34px;width:auto;max-width:170px;object-fit:contain}
+.drawer-top .logo-img img{height:28px}
+.announce{background:var(--soft);color:var(--ink);font-size:13.5px;text-align:center;border-bottom:1px solid var(--line)}
+.announce .wrap{padding-top:7px;padding-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.announce a{text-underline-offset:3px}
+
+/* ---- Offer strip: one line on phones. "with code" drops, long text ends in "…", the code chip stays. ---- */
+.offer-text{min-width:0}
+@media(max-width:600px){
+  .offer-strip .wrap{flex-wrap:nowrap;gap:8px;min-height:34px;padding-top:4px;padding-bottom:4px}
+  .offer-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+  .offer-with{display:none}
+  .offer-strip .offer-code{flex:none;white-space:nowrap;font-size:12.5px;padding:1px 3px 1px 10px}
+}
+@media(max-width:360px){.offer-strip .offer-copy{display:none}.offer-strip .offer-code{padding-right:10px}}
+
+/* ---- Promises under the header: all in a row on computers, one at a time on phones (header-bits Perks) ---- */
+@media(max-width:760px){
+  .perks .wrap{display:grid;justify-content:center;overflow:hidden;gap:0}
+  .perks span{grid-area:1/1;justify-self:center;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s}
+  .perks span.on{opacity:1;visibility:visible}
+}
+
+/* ---- Search: a bar in the header on computers, an icon that opens the field on phones ---- */
+.search-tog{display:none}
+@media(max-width:920px){
+  .search-tog{display:grid}
+  .site-header .search-row{display:none}
+  .site-header.search-open .search-row{display:flex}
+}
+
+/* ---- Cookie choice (shown only when analytics IDs are set in the admin) ---- */
+.consent{position:fixed;left:16px;right:16px;bottom:16px;z-index:40;max-width:520px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.14);display:grid;gap:12px;font-size:14.5px}
+.consent p{margin:0}.consent a{color:var(--green)}
+.consent-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.consent .btn{min-height:40px;padding:8px 18px}
+@media(max-width:920px){.consent{bottom:calc(68px + env(safe-area-inset-bottom));left:10px;right:10px}}
+.link.foot-link{font-size:inherit;color:inherit;text-decoration:none;min-height:0}
+.link.foot-link:hover{text-decoration:underline}
+
+/* ---- CMS: picture tiles (2 to 4 in a row) ---- */
+.tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:20px}
+.tile{display:grid;gap:10px;text-decoration:none;color:inherit;align-content:start}
+.tile-pic{border-radius:14px;overflow:hidden;background:var(--soft);aspect-ratio:4/5}
+.tile-pic img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+@media(hover:hover){a.tile:hover .tile-pic img{transform:scale(1.03)}}
+.tile-name{font:500 19px/1.25 var(--font-head),var(--font-body),sans-serif}
+a.tile .tile-name::after{content:" →";opacity:.6}
+@media(max-width:760px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tiles.n3>:first-child{grid-column:1/-1}.tiles.n3>:first-child .tile-pic{aspect-ratio:16/9}
+  .tile-name{font-size:16px}
+}
+
+/* ---- Blog: tags, byline and related posts ---- */
+.post-tags{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
+.post-tags a{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 12px;text-decoration:none;color:var(--mute)}
+.post-tags a:hover,.post-tags a.on{border-color:var(--ink);color:var(--ink)}
+.related{margin-top:48px;border-top:1px solid var(--line);padding-top:28px}.related h2{font-size:26px;margin:0 0 16px}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:20px}
+.related-grid .card h3{font:400 18px/1.3 var(--font-head),var(--font-body),sans-serif;margin-top:10px}
+.preview-bar{background:#fde7c7;color:#3a2a10;border-radius:10px;padding:10px 14px;margin:16px 0;font-size:14px}
+
+/* ---- Delivery rates table on the Shipping and delivery page ---- */
+.rates{display:block;overflow-x:auto}
+.post-body table.rates td:first-child{white-space:nowrap}
+
+/* ---- Admin: Theme page, schedule fields, previews ---- */
+.th-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:20px;align-items:start}
+@media(max-width:980px){.th-grid{grid-template-columns:1fr}}
+.th-colours{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.th-colour{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center}
+.adm .th-colour input[type=color]{width:44px;height:40px;padding:2px;border-radius:9px;cursor:pointer}
+.th-colour span{font-size:13px;font-weight:500;color:#4a4945;grid-column:1/-1}
+.th-prev{position:sticky;top:120px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.th-prev .pv-announce{font-size:12px;text-align:center;padding:5px 10px;background:#faf6f1;border-bottom:1px solid #e6e2dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-prev .pv-strip{font-size:12px;text-align:center;padding:6px 10px}
+.th-prev .pv-strip b{background:#fff;color:#1b1b1b;border:1px dashed #1b1b1b;border-radius:99px;padding:0 8px;margin-left:6px;letter-spacing:.05em}
+.th-prev .pv-head{display:flex;align-items:center;gap:14px;padding:12px 16px;font-size:13px}
+.th-prev .pv-head .pv-logo{font-size:22px;margin-right:auto}.th-prev .pv-head img{height:26px;width:auto}
+.th-prev .pv-body{padding:18px 16px 22px;display:grid;gap:10px}
+.th-prev .pv-body h3{font-size:24px;font-weight:400;margin:0}
+.th-prev .pv-body p{margin:0;font-size:14px}
+.th-prev .pv-badge{justify-self:start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border-radius:99px;padding:4px 10px}
+.th-prev .pv-btn{justify-self:start;border-radius:99px;padding:9px 20px;font-size:14px;font-weight:500}
+.th-links{display:grid;gap:8px}
+.th-link{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}
+.th-link .acts{display:flex;gap:2px}
+.th-link .acts button{border:1px solid var(--line);background:#fff;border-radius:7px;min-width:30px;height:32px;font-size:13px;color:var(--mute)}
+.th-link .acts button:hover{color:var(--ink);border-color:#bdb9b1}
+.th-col{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+@media(max-width:640px){.th-link{grid-template-columns:1fr 1fr}.th-link .acts{grid-column:1/-1}}
+.sched{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.sched{grid-template-columns:1fr}}
+.home-prev{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:24px}
+.home-prev main{min-height:0}
+/* The home preview runs inside the admin, whose heading and button styles are undone here for the blocks. */
+.adm .home-prev .hero h1{font-size:clamp(34px,5vw,52px);margin:0 0 .4em}
+.adm .home-prev .row h2,.adm .home-prev .split h2{font:400 clamp(28px,3.6vw,40px)/1.08 var(--font-head),var(--font-body),sans-serif;margin:0 0 .4em}
+.adm .home-prev .row{align-items:baseline;margin-bottom:22px}
+.adm .home-prev .feat h3{font-family:var(--font-head),var(--font-body),sans-serif}
+.adm .home-prev .btn{min-height:46px;padding:12px 26px;font-size:16px}
+@media(max-width:760px){.adm .home-prev .hero h1{font-size:32px}.adm .home-prev .row h2{font-size:26px}}
+.adm .home-prev .post h1{font-size:clamp(34px,5vw,52px);margin-bottom:.6em}
+.adm .home-prev .post h2{font:400 28px/1.25 var(--font-head),var(--font-body),sans-serif;margin:1.6em 0 .45em}
+.adm .home-prev .post h3{font:500 21px/1.3 var(--font-head),var(--font-body),sans-serif}
+.adm .home-prev .shop-post h2,.adm .home-prev .related h2{font-size:26px;margin:0 0 16px}
+.adm .home-prev .related-grid .card h3{font:400 18px/1.3 var(--font-head),var(--font-body),sans-serif}

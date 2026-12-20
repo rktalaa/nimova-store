@@ -4,7 +4,7 @@ import { cleanHtml, tidyHtml } from "@/lib/html";
 import { ImageAdd } from "../../image-upload";
 import { deletePostAction, savePostAction } from "../../journal-actions";
 
-type Post = { id: number; title: string; handle: string; author: string; summary: string; coverUrl: string; bodyHtml: string; published: boolean; date: string };
+type Post = { id: number; title: string; handle: string; author: string; summary: string; coverUrl: string; bodyHtml: string; published: boolean; date: string; tags: string; seoTitle: string; seoDescription: string };
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
 const longDate = (d: string) => (d ? new Date(`${d}T08:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
@@ -84,7 +84,7 @@ export function PostEditor({ post, saved, site, blog }: { post: Post; saved: boo
 
   return (
     <form action={action} onSubmit={() => setDirty(false)}>
-      {(["id", "title", "author", "summary", "coverUrl", "date"] as const).map((k) => <input key={k} type="hidden" name={k} value={String(v[k])} />)}
+      {(["id", "title", "author", "summary", "coverUrl", "date", "tags", "seoTitle", "seoDescription"] as const).map((k) => <input key={k} type="hidden" name={k} value={String(v[k])} />)}
       <input type="hidden" name="handle" value={handle} />
       <input type="hidden" name="bodyHtml" value={v.bodyHtml} />
       <input type="hidden" name="published" value={v.published ? "on" : ""} />
@@ -99,7 +99,9 @@ export function PostEditor({ post, saved, site, blog }: { post: Post; saved: boo
           <button type="button" role="tab" aria-selected={mode === "preview"} className={mode === "preview" ? "on" : ""} onClick={() => setMode("preview")}>Preview</button>
         </div>
         <div className="jr-acts">
-          {post.id > 0 && post.published && <a className="btn alt" href={`${site}/blogs/${blog}/${post.handle}`} target="_blank" rel="noopener">View live</a>}
+          {post.id > 0 && post.published && new Date(`${post.date}T08:00:00Z`) <= new Date()
+            ? <a className="btn alt" href={`${site}/blogs/${blog}/${post.handle}`} target="_blank" rel="noopener">View live</a>
+            : post.id > 0 && <a className="btn alt" href={`/admin/journal/${post.id}/preview`} target="_blank" rel="noopener" title="The saved version, as shoppers will see it. Only signed-in admins can open this link.">Preview link</a>}
           <button className="btn" disabled={pending}>{pending ? "Saving…" : v.published ? "Save and publish" : "Save draft"}</button>
         </div>
       </div>
@@ -140,7 +142,7 @@ export function PostEditor({ post, saved, site, blog }: { post: Post; saved: boo
               <h3>Publishing</h3>
               <label className="jr-switch"><input type="checkbox" checked={v.published} onChange={(e) => set("published", e.target.checked)} /> <span>{v.published ? "Published" : "Draft (hidden from the store)"}</span></label>
               <label className="sm">Post date<input type="date" value={v.date} onChange={(e) => set("date", e.target.value)} /></label>
-              <p className="date" style={{ margin: 0 }}>A date in the future keeps the post hidden until that day.</p>
+              <p className="date" style={{ margin: 0 }}>A date in the future keeps the post hidden until midday (UAE time) that day, then it goes live by itself within 5 minutes. Drafts and scheduled posts can be checked with the Preview link once saved.</p>
             </div>
             <div className="panel">
               <h3>Cover picture</h3>
@@ -150,10 +152,19 @@ export function PostEditor({ post, saved, site, blog }: { post: Post; saved: boo
             <div className="panel">
               <h3>Details</h3>
               <div style={{ display: "grid", gap: 12 }}>
-                <label className="sm">Author<input value={v.author} onChange={(e) => set("author", e.target.value)} placeholder="Optional" /></label>
+                <label className="sm">Author (shown as “By …” on the post)<input value={v.author} onChange={(e) => set("author", e.target.value)} placeholder="Optional" /></label>
+                <label className="sm">Tags, separated by commas<input value={v.tags} onChange={(e) => set("tags", e.target.value)} placeholder="e.g. weaning, first foods" /></label>
                 <label className="sm">Summary<textarea rows={3} value={v.summary} onChange={(e) => set("summary", e.target.value)} placeholder="One or two lines for the journal list and search results" /></label>
                 <label className="sm">Web address<input value={handle} onChange={(e) => { setHandleTouched(true); set("handle", slug(e.target.value)); }} /></label>
                 <span className="date" style={{ wordBreak: "break-all" }}>{site.replace(/^https:\/\//, "")}/blogs/{blog}/{handle || "…"}</span>
+              </div>
+            </div>
+            <div className="panel">
+              <h3>Search engines</h3>
+              <div style={{ display: "grid", gap: 12 }}>
+                <label className="sm">Search title<input value={v.seoTitle} maxLength={120} onChange={(e) => set("seoTitle", e.target.value)} placeholder={v.title || "The post title"} /></label>
+                <label className="sm">Search description<textarea rows={3} maxLength={320} value={v.seoDescription} onChange={(e) => set("seoDescription", e.target.value)} placeholder={v.summary || "The summary"} /></label>
+                <span className="date">{(v.seoDescription || v.summary).length}/160 characters show in Google. Empty uses the title and summary.</span>
               </div>
             </div>
           </aside>
@@ -170,7 +181,8 @@ export function PostEditor({ post, saved, site, blog }: { post: Post; saved: boo
               <article className="post">
                 <span className="date">← The Blogs</span>
                 <h1 style={{ marginTop: 16 }}>{v.title || "Post title"}</h1>
-                <p className="date">{v.published ? longDate(v.date) : "Draft"}{v.author ? ` · ${v.author}` : ""}</p>
+                <p className="date">{v.published ? longDate(v.date) : "Draft"}{v.author ? ` · By ${v.author}` : ""}</p>
+                {v.tags.trim() && <p className="post-tags">{v.tags.split(",").map((x) => x.trim()).filter(Boolean).map((x) => <a key={x}>{x}</a>)}</p>}
                 {v.coverUrl && <img className="cov" src={v.coverUrl} alt="" />}
                 {body ? <div className="post-body" dangerouslySetInnerHTML={{ __html: body }} /> : <p className="date">Nothing written yet.</p>}
                 <div className="shop-post"><h2>Shop the post</h2><p className="date">Two products from the shop show here.</p></div>

@@ -26,6 +26,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
           id: p?.id ?? 0, title: p?.title ?? "", handle: p?.handle ?? "", author: p?.author ?? "", summary: p?.summary ?? "",
           coverUrl: p?.coverUrl ?? "", bodyHtml: tidyHtml(p?.bodyHtml ?? ""),
           published: !!p?.publishedAt, date: (p?.publishedAt ?? new Date()).toISOString().slice(0, 10),
+          tags: (p?.tags ?? []).join(", "), seoTitle: p?.seoTitle ?? "", seoDescription: p?.seoDescription ?? "",
         }}
       />
     </div>
