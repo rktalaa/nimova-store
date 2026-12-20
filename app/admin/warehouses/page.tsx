@@ -23,7 +23,7 @@ export default async function Warehouses() {
       <p className="date">Where stock is kept and shipped from. Serviceability sets which warehouses ship to each country and in how many days, and Inventory counts stock per warehouse. A warehouse that&apos;s turned off drops out of Inventory, but orders already sent there keep it.</p>
       {[...whs, null].map((w) => (
         <WarehouseForm key={w?.code ?? "new"} serves={w ? serves(w.code) : ""} w={w ? {
-          code: w.code, name: w.name, country: w.country ?? "", city: w.city ?? "", address: w.address ?? "", contact: w.contact ?? "", active: w.active, setUp: w.setUp,
+          code: w.code, name: w.name, country: w.country ?? "", city: w.city ?? "", address: w.address ?? "", contact: w.contact ?? "", cutoffTime: w.cutoffTime ?? "", workingDays: w.workingDays ?? [], active: w.active, setUp: w.setUp,
         } : null} />
       ))}
     </div>

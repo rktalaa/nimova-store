@@ -7,6 +7,10 @@ export const SETTINGS = {
   review_request_emails: false as boolean,
   review_request_days: 4 as number,
   review_request_since: "" as string, // when the emails were last switched on; orders delivered before that are left out
+  low_stock_default: 5 as number, // free stock at or below this is marked low, unless a product sets its own
+  fx_rates: {} as Record<string, number>, // rate helper: 1 AED in each currency, e.g. { SAR: 1.02 }; empty = worked out from current prices
+  fx_round: "99" as "99" | "00", // rate helper rounding: 49.99 or 50.00
+  email_reply_to: "" as string, // where replies to store emails go; empty = the from address
 };
 export type SettingKey = keyof typeof SETTINGS;
 

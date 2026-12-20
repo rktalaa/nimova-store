@@ -61,6 +61,16 @@ export const productSchema = z.object({
   prices: z.record(z.string().regex(/^[A-Z]{3}$/), z.object({ amount: z.number().int().min(0), compareAt: z.number().int().min(0).nullable() })),
   stock: z.record(z.string().min(1).max(40), z.number().int().min(0).max(10000000)).optional(),
   videos: z.array(z.string().max(1000).refine(okVideoUrl, "Videos must be an https link to an MP4, WebM or MOV file, or a YouTube or Vimeo page.")).max(10).optional(),
+  // --- admin stream: stock alert, packed size and search fields (left alone when not given) ---
+  extra: z.object({
+    lowStockAt: z.number().int().min(0).max(100000).nullable(),
+    lengthMm: z.number().int().min(0).max(10000).nullable(),
+    widthMm: z.number().int().min(0).max(10000).nullable(),
+    heightMm: z.number().int().min(0).max(10000).nullable(),
+    seoTitle: z.string().max(120, "Keep the search title under 120 characters (about 60 shows in Google).").nullable(),
+    seoDescription: z.string().max(320, "Keep the search description under 320 characters (about 155 shows in Google).").nullable(),
+  }).partial().optional(),
+  // --- end admin stream ---
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
@@ -73,6 +83,7 @@ export async function saveProduct(raw: ProductInput, stockReason = "Product edit
     handle: p.handle, sku: p.sku, title: p.title, productType: p.productType, ageFrom: p.ageFrom, status: p.status, sortOrder: p.sortOrder,
     lead: p.lead, points: p.points, body: p.body, weightGrams: p.weightGrams, tags: p.tags,
     ...(p.videos ? { videos: p.videos } : {}), // left alone when not given (CSV import)
+    ...(p.extra ?? {}), // admin stream: stock alert, packed size, search fields; only the ones given
   };
   const clash = await db().select({ id: t.products.id, handle: t.products.handle, sku: t.products.sku }).from(t.products)
     .where(inArray(t.products.handle, [p.handle]));
@@ -106,6 +117,19 @@ function fromHtml(html: string) {
   const body = decode(html.replace(/<li[^>]*>[\s\S]*?<\/li>/gi, " ").replace(/<(br|\/p|\/h\d|\/div)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " "))
     .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
   return { points: points.slice(0, 20), body: body.slice(0, 5000) || null };
+}
+
+/** The admin stream's columns from a template row. A column that is missing or empty leaves the field as it is. */
+function templateExtras(r: Record<string, string>): ProductInput["extra"] {
+  const mm = (k: string) => (num(r[k]) == null ? undefined : Math.round(num(r[k])! * 10));
+  const out: NonNullable<ProductInput["extra"]> = {};
+  if (mm("length_cm") != null) out.lengthMm = mm("length_cm");
+  if (mm("width_cm") != null) out.widthMm = mm("width_cm");
+  if (mm("height_cm") != null) out.heightMm = mm("height_cm");
+  if (num(r.low_stock_at) != null) out.lowStockAt = Math.max(0, Math.round(num(r.low_stock_at)!));
+  if (r.seo_title) out.seoTitle = r.seo_title;
+  if (r.seo_description) out.seoDescription = r.seo_description;
+  return out;
 }
 
 export type ImportResult = { created: string[]; updated: string[]; skipped: string[]; warnings: string[] };
@@ -185,6 +209,8 @@ export async function importProducts(text: string, opts: { shopifyCurrency: stri
         tags: "tags" in r && r.tags !== "" ? list(r.tags) : old?.tags ?? [],
         images: "images" in r && r.images !== "" ? list(r.images).map((url) => ({ url, alt: null })) : old?.images ?? [],
         prices, stock,
+        ...("videos" in r && r.videos !== "" ? { videos: list(r.videos) } : {}),
+        extra: templateExtras(r),
       } });
     });
   } else {
@@ -206,14 +232,19 @@ export async function importProducts(text: string, opts: { shopifyCurrency: stri
   return res;
 }
 
+/** The template's own columns, before the price and stock columns. Export, template and import all use these. */
+export const TEMPLATE_COLUMNS = ["handle", "sku", "title", "type", "age", "status", "sort", "lead", "points", "body", "weight_grams", "tags", "images",
+  "videos", "length_cm", "width_cm", "height_cm", "low_stock_at", "seo_title", "seo_description"];
+
 /** The whole catalog in the template's columns, so it can be edited in a sheet and uploaded back. */
 export async function exportProducts() {
   const [{ currencies, warehouses }, products] = await Promise.all([catalogSetup(), adminProducts()]);
   const major = (v: number | null | undefined, c: string) => (v == null ? "" : v / minorPerUnit(c));
-  const header = ["handle", "sku", "title", "type", "age", "status", "sort", "lead", "points", "body", "weight_grams", "tags", "images",
-    ...currencies.flatMap((c) => [`price_${c}`, `compare_${c}`]), ...warehouses.map((w) => `stock_${w}`)];
+  const cm = (mm: number | null) => (mm == null ? "" : mm / 10);
+  const header = [...TEMPLATE_COLUMNS, ...currencies.flatMap((c) => [`price_${c}`, `compare_${c}`]), ...warehouses.map((w) => `stock_${w}`)];
   const rows = products.map((p) => [p.handle, p.sku, p.title, p.productType, p.ageFrom, p.status, p.sortOrder, p.lead, p.points.join(" | "), p.body,
-    p.weightGrams, p.tags.join(" | "), p.images.map((i) => i.url).join(" | "),
+    p.weightGrams, p.tags.join(" | "), p.images.map((i) => i.url).join(" | "), p.videos.join(" | "),
+    cm(p.lengthMm), cm(p.widthMm), cm(p.heightMm), p.lowStockAt ?? "", p.seoTitle ?? "", p.seoDescription ?? "",
     ...currencies.flatMap((c) => [major(p.prices[c]?.amount, c), major(p.prices[c]?.compareAt, c)]), ...warehouses.map((w) => p.stock[w] ?? "")]);
   return toCsv(header, rows);
 }

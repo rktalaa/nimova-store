@@ -12,6 +12,7 @@ import { stripeReady } from "@/lib/stripe";
 import { productReviews, productSummary } from "@/lib/reviews";
 import { ProductReviews, RatingLine } from "@/components/reviews";
 import { siteUrl } from "@/lib/site";
+import { productSeo } from "@/lib/seo";
 
 const sic = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const SHIP_IC = {
@@ -27,11 +28,12 @@ const abs = (u: string) => (u.startsWith("/") ? siteUrl() + u : u);
 export async function productMetadata(cc: string, handle: string): Promise<Metadata> {
   const p = await getProduct(await countryFor(cc), handle);
   if (!p) return {};
+  const seo = productSeo(p); // search title and description set in the admin, else the title and short line
   return {
-    title: p.title,
-    description: p.lead ?? undefined,
+    title: seo.pageTitle,
+    description: seo.description,
     alternates: { canonical: `/products/${p.handle}` },
-    openGraph: { type: "website", url: `/products/${p.handle}`, title: p.title, description: p.lead ?? undefined, images: p.images.slice(0, 4).map((i) => abs(i.url)) },
+    openGraph: { type: "website", url: `/products/${p.handle}`, title: seo.title, description: seo.description, images: p.images.slice(0, 4).map((i) => abs(i.url)) },
   };
 }
 
@@ -68,7 +70,7 @@ export async function ProductDetail({ cc, handle, f }: { cc: string; handle: str
               <div className="ship">
                 <span><i aria-hidden>{SHIP_IC.truck}</i><span>Delivery to <b>{country.name}</b>: arrives <b>{arrivalWindow(country.tatMinDays, country.tatMaxDays)}</b></span></span>
                 {country.freeShippingOver != null && <span><i aria-hidden>{SHIP_IC.gift}</i><span>Free delivery over {money(country.freeShippingOver, country.currency)}, otherwise {money(country.shippingFee, country.currency)}</span></span>}
-                <span><i aria-hidden>{SHIP_IC.cash}</i><span>{stripeReady() ? (country.codEnabled ? "Pay by card, Apple Pay, Google Pay or cash on delivery" : "Pay by card, Apple Pay or Google Pay") : country.codEnabled ? "Pay with cash on delivery" : "Payments open soon"}</span></span>
+                <span><i aria-hidden>{SHIP_IC.cash}</i><span>{stripeReady() && country.cardsEnabled ? (country.codEnabled ? "Pay by card, Apple Pay, Google Pay or cash on delivery" : "Pay by card, Apple Pay or Google Pay") : country.codEnabled ? "Pay with cash on delivery" : "Payments open soon"}</span></span>
               </div>
               <AddToCart handle={p.handle} price={<Price amount={p.price!} was={p.compareAt} currency={country.currency} size="sm" />} />
             </>

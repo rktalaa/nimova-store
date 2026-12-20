@@ -2,10 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
-import { saveWarehouse, setOnHand } from "@/lib/admin-stock";
+import { DAYS, saveWarehouse, setOnHand } from "@/lib/admin-stock";
 import { and, eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { logActivity } from "@/lib/activity";
+import { getSetting, setSetting } from "@/lib/settings";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
 
@@ -16,6 +17,7 @@ export async function saveWarehouseAction(_: string | null, form: FormData): Pro
     const code = await saveWarehouse({
       code: str(form, "code"), name: str(form, "name"), country: str(form, "country"), city: str(form, "city"),
       address: str(form, "address"), contact: str(form, "contact"), active: form.get("active") === "on",
+      cutoffTime: str(form, "cutoffTime"), workingDays: DAYS.filter((d) => form.getAll("days").includes(d)),
     });
     const [now] = await db().select().from(t.warehouses).where(eq(t.warehouses.code, code));
     await logActivity(me, { area: "warehouses", action: had ? "edited" : "added", entity: `Warehouse ${code}`, summary: `${had ? "Edited" : "Added"} warehouse ${code}`, before: had, after: now });
@@ -53,4 +55,17 @@ export async function saveCountsAction(_: string | null, form: FormData): Promis
       before: Object.fromEntries(counts.map((c) => [`${c.product} @ ${c.warehouse}`, c.from])), after: Object.fromEntries(counts.map((c) => [`${c.product} @ ${c.warehouse}`, c.to])) });
   revalidatePath("/admin/inventory");
   return changed ? `saved:${changed}` : "saved:0";
+}
+
+/** The store-wide low stock line (free stock at or below it is marked low). */
+export async function saveLowStockAction(_: string | null, form: FormData): Promise<string | null> {
+  const me = await requireAdmin("inventory");
+  const n = Number(str(form, "lowStock"));
+  if (!Number.isInteger(n) || n < 0 || n > 100000) return "Use a whole number from 0.";
+  const before = await getSetting("low_stock_default");
+  if (before === n) return "saved";
+  await setSetting("low_stock_default", n, me.name || me.email || "Owner");
+  await logActivity(me, { area: "inventory", action: "edited", entity: "Low stock line", summary: `Set the low stock line to ${n} (was ${before})`, before, after: n });
+  revalidatePath("/admin/inventory");
+  return "saved";
 }

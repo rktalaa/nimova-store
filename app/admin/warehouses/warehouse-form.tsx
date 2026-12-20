@@ -2,7 +2,8 @@
 import { useActionState } from "react";
 import { saveWarehouseAction } from "../stock-actions";
 
-type W = { code: string; name: string; country: string; city: string; address: string; contact: string; active: boolean; setUp: boolean };
+type W = { code: string; name: string; country: string; city: string; address: string; contact: string; cutoffTime: string; workingDays: string[]; active: boolean; setUp: boolean };
+const DAY_LABEL: [string, string][] = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
 
 export function WarehouseForm({ w, serves }: { w: W | null; serves: string }) {
   const [res, act, pending] = useActionState(saveWarehouseAction, null);
@@ -21,7 +22,14 @@ export function WarehouseForm({ w, serves }: { w: W | null; serves: string }) {
         {f("country", "Country code, e.g. AE", { maxLength: 2 })}
         {f("city", "City", { maxLength: 80 })}
         {f("contact", "Contact for couriers", { maxLength: 120 })}
+        <label className="sm">Dispatch cut-off (Dubai time)<input name="cutoffTime" type="time" defaultValue={w?.cutoffTime ?? ""} /></label>
       </div>
+      <fieldset className="adm-days">
+        <legend className="sm">Working days (orders leave on these days)</legend>
+        {DAY_LABEL.map(([d, label]) => (
+          <label key={d} className="adm-check"><input type="checkbox" name="days" value={d} defaultChecked={w?.workingDays.includes(d) ?? false} /> {label}</label>
+        ))}
+      </fieldset>
       <label className="sm" style={{ marginTop: 10, display: "block" }}>Address<input name="address" defaultValue={w?.address ?? ""} maxLength={300} /></label>
       <div className="row" style={{ marginTop: 12, marginBottom: 0, alignItems: "center", justifyContent: "flex-end" }}>
         <span style={{ display: "flex", gap: 10, alignItems: "center" }}>

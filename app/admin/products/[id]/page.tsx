@@ -5,6 +5,8 @@ import { adminProducts, catalogSetup } from "@/lib/admin-catalog";
 import { minorPerUnit } from "@/lib/money";
 import { blobReady, uploadsReady } from "@/lib/upload";
 import { ProductForm, type FormProduct } from "../product-form";
+import { BASE, helperRates } from "@/lib/fx";
+import { getSetting } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Product" };
@@ -26,7 +28,13 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
     videos: p?.videos ?? [],
     prices: Object.fromEntries(currencies.map((c) => [c, { amount: major(p?.prices[c]?.amount, c), compareAt: major(p?.prices[c]?.compareAt, c) }])),
     stock: Object.fromEntries(warehouses.map((w) => [w, p?.stock[w] == null ? "" : String(p.stock[w])])),
+    extra: {
+      lowStockAt: p?.lowStockAt == null ? "" : String(p.lowStockAt),
+      lengthCm: p?.lengthMm == null ? "" : String(p.lengthMm / 10), widthCm: p?.widthMm == null ? "" : String(p.widthMm / 10), heightCm: p?.heightMm == null ? "" : String(p.heightMm / 10),
+      seoTitle: p?.seoTitle ?? "", seoDescription: p?.seoDescription ?? "",
+    },
   };
+  const [help, lowDefault] = await Promise.all([helperRates(currencies), getSetting("low_stock_default")]);
   return (
     <div className="wrap">
       <p style={{ marginTop: 20 }}><Link href="/admin/products">← Products</Link></p>
@@ -35,7 +43,8 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         {p && p.status === "active" && <Link className="btn alt sm" href={`/products/${p.handle}`} target="_blank">View in store</Link>}
       </div>
       {sp.saved && <p className="off" style={{ background: "#d8efd5" }}>Saved.</p>}
-      <ProductForm init={init} uploads={uploadsReady()} videoUploads={blobReady()} />
+      <ProductForm init={init} uploads={uploadsReady()} videoUploads={blobReady()} lowDefault={lowDefault}
+        rateHelp={currencies.includes(BASE) ? { base: BASE, rates: help.rates, round: help.round } : undefined} />
     </div>
   );
 }

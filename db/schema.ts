@@ -17,6 +17,8 @@ export const countries = pgTable("countries", {
   codFee: integer("cod_fee").notNull().default(0), // minor units
   // Cash on delivery only while card payments are off; once Stripe is live the country becomes prepaid only.
   codUntilCards: boolean("cod_until_cards").notNull().default(false),
+  // Card payments (Stripe) offered here, when Stripe is set up. On by default so nothing changes where cards already work.
+  cardsEnabled: boolean("cards_enabled").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
@@ -35,6 +37,14 @@ export const products = pgTable("products", {
   status: text("status").notNull().default("active"), // active | draft | archived
   sortOrder: integer("sort_order").notNull().default(0),
   videos: jsonb("videos").$type<string[]>().notNull().default([]), // mp4 links or YouTube/Vimeo pages, shown after the images
+  // --- admin stream: stock alert, packed size and search fields ---
+  lowStockAt: integer("low_stock_at"), // free stock at or below this is "low"; null = the store-wide default
+  lengthMm: integer("length_mm"), // packed size, for couriers
+  widthMm: integer("width_mm"),
+  heightMm: integer("height_mm"),
+  seoTitle: text("seo_title"), // search result title; empty = the product title
+  seoDescription: text("seo_description"), // search result description; empty = the short line
+  // --- end admin stream ---
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -62,6 +72,8 @@ export const warehouses = pgTable("warehouses", {
   city: text("city"),
   address: text("address"),
   contact: text("contact"), // person or phone for the courier
+  cutoffTime: text("cutoff_time"), // "14:00": orders in by then leave the same working day (Dubai time)
+  workingDays: jsonb("working_days").$type<string[]>().notNull().default([]), // mon..sun; empty = not set
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -84,6 +96,7 @@ export const stockMoves = pgTable("stock_moves", {
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
   warehouseCode: text("warehouse_code").notNull(),
   change: integer("change").notNull(), // +5 received, -2 shipped
+  heldChange: integer("held_change").notNull().default(0), // stock promised to open orders: +1 held, -1 released or shipped
   after: integer("after").notNull(),
   reason: text("reason").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -206,6 +219,17 @@ export const orderEvents = pgTable("order_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Notes on an order. internal = the team only; customer = shown to the buyer on their order page. */
+export const orderNotes = pgTable("order_notes", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("internal"), // internal | customer
+  body: text("body").notNull(),
+  byName: text("by_name"),
+  byEmail: text("by_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("order_notes_order").on(t.orderId, t.createdAt)]);
+
 export const newsletter = pgTable("newsletter", {
   email: text("email").primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -258,6 +282,17 @@ export const emailTemplates = pgTable("email_templates", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text("updated_by"),
 });
+
+/** Every email the store tried to send, for the send history on the Emails page. */
+export const emailLog = pgTable("email_log", {
+  id: serial("id").primaryKey(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  to: text("to").notNull(), // comma separated
+  subject: text("subject").notNull(),
+  template: text("template"), // order_confirmed, order_shipped, team_alert, test, ...
+  status: text("status").notNull(), // sent | failed | not_sent (no email key)
+  error: text("error"),
+}, (t) => [index("email_log_at").on(t.at)]);
 
 /** Pictures kept in the database, served at /media/<id>/<name>. Used when there is no Blob store,
  * and for pictures copied from the old Shopify store. `source` is the original link, so a copy runs once. */

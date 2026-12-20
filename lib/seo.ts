@@ -12,3 +12,12 @@ export function plainSummary(html: string | null | undefined, max = 155) {
 export function absolute(url: string, base: string) {
   return url.startsWith("/") ? base + url : url;
 }
+
+/**
+ * A product's title and description for search results: the ones set in the admin, else the title and the short line.
+ * A search title from the admin is used exactly as typed (absolute), without " | nimova" added.
+ */
+export function productSeo(p: { title: string; lead: string | null; seoTitle?: string | null; seoDescription?: string | null }) {
+  const custom = p.seoTitle?.trim();
+  return { title: custom || p.title, pageTitle: custom ? { absolute: custom } : p.title, description: p.seoDescription?.trim() || p.lead || undefined };
+}

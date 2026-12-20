@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { adminProducts, catalogSetup } from "@/lib/admin-catalog";
+import { stockByProduct } from "@/lib/admin-stock";
 import { money } from "@/lib/money";
+import { ProductList } from "./product-list";
 
 export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
 export default async function Products() {
   await requireAdmin("products");
-  const [products, { currencies }] = await Promise.all([adminProducts(), catalogSetup()]);
+  const [products, { currencies }, stock] = await Promise.all([adminProducts(), catalogSetup(), stockByProduct()]);
   const main = currencies[0] ?? "AED";
+  const many = stock.warehouses.length > 1;
   return (
     <div className="wrap">
       <div className="row" style={{ alignItems: "center", marginTop: 8 }}>
@@ -18,26 +21,19 @@ export default async function Products() {
           <Link className="btn sm" href="/admin/products/new">Add product</Link>
           <Link className="btn alt sm" href="/admin/products/import">Upload CSV</Link>
           <a className="btn alt sm" href="/admin/products/export">Download catalog</a>
+          <Link className="btn alt sm" href="/admin/products/rates">Exchange rates</Link>
         </div>
       </div>
-      <div className="panel" style={{ overflowX: "auto" }}>
-        <table>
-          <thead><tr><th></th><th>Product</th><th>SKU</th><th>Status</th><th className="num">Price ({main})</th><th className="num">Stock</th></tr></thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id}>
-                <td style={{ width: 56 }}>{p.images[0] && <img src={p.images[0].url} alt="" width={48} height={48} style={{ objectFit: "cover", borderRadius: 6 }} />}</td>
-                <td><Link href={`/admin/products/${p.id}`}><b>{p.title}</b></Link><br /><span className="date">/products/{p.handle}</span></td>
-                <td>{p.sku}</td>
-                <td><span className={`st ${p.status === "active" ? "delivered" : p.status === "archived" ? "cancelled" : ""}`}>{p.status}</span></td>
-                <td className="num">{p.prices[main] ? money(p.prices[main].amount, main) : "Not set"}</td>
-                <td className="num">{Object.values(p.stock).reduce((a, b) => a + b, 0)}</td>
-              </tr>
-            ))}
-            {!products.length && <tr><td colSpan={6} className="date">No products yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <p className="date">Stock shows on hand and free to sell (on hand less what open orders hold){many ? " for each warehouse, then the total" : ""}. Change counts in <Link href="/admin/inventory">Inventory</Link>.</p>
+      <ProductList main={main} currencies={currencies} warehouses={stock.warehouses} rows={products.map((p) => {
+        const s = stock.byId.get(p.id);
+        return {
+          id: p.id, title: p.title, handle: p.handle, sku: p.sku, status: p.status, image: p.images[0]?.url ?? "",
+          price: p.prices[main] ? money(p.prices[main].amount, main) : "Not set",
+          stock: stock.warehouses.map((w) => ({ w, onHand: s?.cells[w]?.onHand ?? 0, free: s?.cells[w]?.free ?? 0 })),
+          total: { onHand: s?.total.onHand ?? 0, free: s?.total.free ?? 0 }, low: !!s?.low && p.status === "active", lowAt: s?.lowAt ?? stock.lowDefault,
+        };
+      })} />
     </div>
   );
 }

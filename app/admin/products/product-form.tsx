@@ -3,16 +3,22 @@ import { useActionState, useState } from "react";
 import { saveProductAction } from "../catalog-actions";
 import { ImageAdd } from "../image-upload";
 import { VideoAdd } from "../video-upload";
+import { convert } from "@/lib/fx-round";
 
 export type FormProduct = {
   id?: number; handle: string; sku: string; title: string; productType: string; ageFrom: string; status: "active" | "draft" | "archived";
   sortOrder: number; lead: string; points: string; body: string; weightGrams: string; tags: string;
   images: { url: string; alt: string }[]; videos: string[]; prices: Record<string, { amount: string; compareAt: string }>; stock: Record<string, string>;
+  // admin stream: stock alert, packed size (cm) and search fields
+  extra: { lowStockAt: string; lengthCm: string; widthCm: string; heightCm: string; seoTitle: string; seoDescription: string };
 };
+
+/** The rate helper's settings: 1 AED in each currency, and how to round. */
+export type RateHelp = { base: string; rates: Record<string, number>; round: "99" | "00" };
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 
-export function ProductForm({ init, uploads, videoUploads }: { init: FormProduct; uploads: boolean; videoUploads: boolean }) {
+export function ProductForm({ init, uploads, videoUploads, rateHelp, lowDefault }: { init: FormProduct; uploads: boolean; videoUploads: boolean; rateHelp?: RateHelp; lowDefault?: number }) {
   const [p, setP] = useState(init);
   const [err, act, pending] = useActionState(saveProductAction, null);
   const set = <K extends keyof FormProduct>(k: K, v: FormProduct[K]) => setP((x) => ({ ...x, [k]: v }));
@@ -20,6 +26,26 @@ export function ProductForm({ init, uploads, videoUploads }: { init: FormProduct
     const im = [...x.images]; const j = i + d; if (j < 0 || j >= im.length) return x;
     [im[i], im[j]] = [im[j], im[i]]; return { ...x, images: im };
   });
+  const setX = (k: keyof FormProduct["extra"], v: string) => setP((x) => ({ ...x, extra: { ...x.extra, [k]: v } }));
+  const [rateNote, setRateNote] = useState("");
+  /** Rate helper: fills the other currencies' prices (and "was" prices) from the AED ones. Nothing is saved until Save. */
+  const fillFromBase = () => {
+    if (!rateHelp) return;
+    const b = p.prices[rateHelp.base];
+    const amount = Number(b?.amount), was = Number(b?.compareAt);
+    if (!b || !b.amount.trim() || !Number.isFinite(amount) || amount <= 0) { setRateNote(`Type the ${rateHelp.base} price first.`); return; }
+    const done: string[] = [], missing: string[] = [];
+    const prices = { ...p.prices };
+    for (const c of Object.keys(prices)) {
+      if (c === rateHelp.base) continue;
+      const r = rateHelp.rates[c];
+      if (!r) { missing.push(c); continue; }
+      prices[c] = { amount: convert(amount, r, c, rateHelp.round), compareAt: b.compareAt.trim() && Number.isFinite(was) && was > amount ? convert(was, r, c, rateHelp.round) : "" };
+      done.push(c);
+    }
+    setP((x) => ({ ...x, prices }));
+    setRateNote(`${done.length ? `Filled ${done.join(", ")}. Check them, then save.` : ""}${missing.length ? ` No rate for ${missing.join(", ")}: set one under Exchange rates.` : ""}`.trim());
+  };
   const text = (k: "title" | "sku" | "productType" | "ageFrom" | "lead" | "weightGrams" | "tags", label: string, extra?: object) => (
     <label className="sm">{label}<input value={p[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
   );
@@ -88,6 +114,13 @@ export function ProductForm({ init, uploads, videoUploads }: { init: FormProduct
               <label className="sm">{c} was<input inputMode="decimal" value={v.compareAt} onChange={(e) => setP((x) => ({ ...x, prices: { ...x.prices, [c]: { ...v, compareAt: e.target.value } } }))} /></label>
             </div>
           ))}
+          {rateHelp && Object.keys(p.prices).length > 1 && p.prices[rateHelp.base] && (
+            <div className="adm-rate">
+              <button type="button" className="btn alt sm" onClick={fillFromBase}>Fill other currencies from {rateHelp.base}</button>
+              <span className="date">Uses {Object.entries(rateHelp.rates).filter(([c]) => c !== rateHelp.base && c in p.prices).map(([c, r]) => `${c} ${r}`).join(", ") || "no rates yet"}, rounded to .{rateHelp.round}. <a href="/admin/products/rates">Change rates</a></span>
+              {rateNote && <span className="date" role="status">{rateNote}</span>}
+            </div>
+          )}
         </div>
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Stock by warehouse</h3>
@@ -97,6 +130,22 @@ export function ProductForm({ init, uploads, videoUploads }: { init: FormProduct
           {!Object.keys(p.stock).length && <p className="date">Add a warehouse in the Warehouses tab first.</p>}
           <p style={{ marginBottom: 0 }}><a href="/admin/inventory">Change stock in Inventory</a></p>
         </div>
+        {/* --- admin stream: stock alert, packed size and search fields --- */}
+        <div className="panel fields">
+          <h3 className="w" style={{ margin: 0 }}>Stock alert and packed size</h3>
+          <label className="sm w">Low stock at (free stock){<input inputMode="numeric" value={p.extra.lowStockAt} placeholder={lowDefault != null ? `Store default: ${lowDefault}` : ""} onChange={(e) => setX("lowStockAt", e.target.value)} />}</label>
+          <label className="sm">Packed length, cm<input inputMode="decimal" value={p.extra.lengthCm} onChange={(e) => setX("lengthCm", e.target.value)} /></label>
+          <label className="sm">Packed width, cm<input inputMode="decimal" value={p.extra.widthCm} onChange={(e) => setX("widthCm", e.target.value)} /></label>
+          <label className="sm">Packed height, cm<input inputMode="decimal" value={p.extra.heightCm} onChange={(e) => setX("heightCm", e.target.value)} /></label>
+          <span className="date w">Weight is in the details on the left. Couriers use the packed size and weight.</span>
+        </div>
+        <div className="panel fields">
+          <h3 className="w" style={{ margin: 0 }}>Search engines</h3>
+          <label className="sm w">Search title <span className="date">{p.extra.seoTitle.length}/60</span><input value={p.extra.seoTitle} maxLength={120} placeholder={p.title || "The product title"} onChange={(e) => setX("seoTitle", e.target.value)} /></label>
+          <label className="sm w">Search description <span className="date">{p.extra.seoDescription.length}/155</span><textarea rows={3} maxLength={320} value={p.extra.seoDescription} placeholder={p.lead || "The short line under the price"} onChange={(e) => setX("seoDescription", e.target.value)} /></label>
+          <span className="date w">Shown in Google results and link previews. A search title is used exactly as typed (the store name isn&apos;t added). Leave empty to use the product title and the short line.</span>
+        </div>
+        {/* --- end admin stream --- */}
         {err && <p className="err">{err}</p>}
         <button className="btn" disabled={pending} style={{ width: "100%" }}>{pending ? "Saving…" : "Save product"}</button>
       </div>
