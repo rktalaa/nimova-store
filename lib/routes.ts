@@ -60,6 +60,33 @@ export async function pickRoute(c: CountryLike, lines: { productId: number; quan
   return routes.find((r) => [...need].every(([pid, q]) => free(pid, r.warehouseCode) >= q)) ?? routes[0];
 }
 
+export type StockState = { tracked: boolean; free: number; soldOut: boolean };
+
+/**
+ * Stock free to sell for a country, per product, added up over every warehouse that ships there.
+ * A product only counts as sold out when the team has recorded stock for it in one of those warehouses at some
+ * point (a stock move that added units) and none is free now. Products whose stock was never entered (the shop's
+ * starting rows are 0) keep selling as before, because the team takes those orders today.
+ */
+export async function stockForCountry(c: CountryLike, productIds: number[]): Promise<Map<number, StockState>> {
+  const out = new Map<number, StockState>();
+  const ids = [...new Set(productIds)];
+  const codes = (await routesFor(c)).map((r) => r.warehouseCode);
+  if (!ids.length) return out;
+  if (!codes.length) { for (const id of ids) out.set(id, { tracked: false, free: 0, soldOut: false }); return out; }
+  const [free, received] = await Promise.all([
+    freeStock(ids, codes),
+    db().selectDistinct({ productId: t.stockMoves.productId }).from(t.stockMoves)
+      .where(and(inArray(t.stockMoves.productId, ids), inArray(t.stockMoves.warehouseCode, codes), sql`${t.stockMoves.change} > 0`)),
+  ]);
+  for (const id of ids) {
+    const tracked = received.some((r) => r.productId === id);
+    const total = codes.reduce((a, w) => a + Math.max(0, free(id, w)), 0);
+    out.set(id, { tracked, free: total, soldOut: tracked && total <= 0 });
+  }
+  return out;
+}
+
 /** Replaces a country's warehouses. Rows come in priority order. Keeps the country's own fields in step with the first choice. */
 export async function saveRoutes(country: string, rows: Omit<Route, "priority">[]) {
   await db().delete(t.shipRoutes).where(eq(t.shipRoutes.country, country));

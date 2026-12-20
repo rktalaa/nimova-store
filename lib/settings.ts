@@ -15,6 +15,11 @@ export const SETTINGS = {
   back_in_stock_emails: false as boolean,
   // Orders placed before this time (Gulf time, 24-hour HH:MM) leave the same day; later ones count from the next day.
   dispatch_cutoff: "14:00" as string,
+  // Off until switched on under Emails: a welcome email to new newsletter sign-ups.
+  newsletter_welcome_emails: false as boolean,
+  // Off until switched on under Emails: one reminder to shoppers who typed their email at checkout but didn't order.
+  abandoned_checkout_emails: false as boolean,
+  abandoned_checkout_since: "" as string, // when they were last switched on; checkouts started before that are left out
 };
 export type SettingKey = keyof typeof SETTINGS;
 

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, t } from "@/db";
 import type { Address, OrderStatus } from "@/db/schema";
-import { pickRoute } from "./routes";
+import { pickRoute, stockForCountry } from "./routes";
 import { listCountries } from "./store";
 import { arrivalWindow, money } from "./money";
 import { applyDiscount } from "./discount-math";
@@ -14,12 +14,25 @@ import { newOrderAlert } from "./team-alerts";
 import { siteUrl } from "@/lib/site";
 import { addressProblem } from "./address-rules";
 
+/** Longest delivery instructions or gift note, in characters. */
+export const NOTE_MAX = 300;
+/** A note as typed, tidied: no control characters, no runs of blank lines, empty means none. */
+const tidyNote = (s?: string) => {
+  const v = (s ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, NOTE_MAX);
+  return v || null;
+};
+
 export const checkoutSchema = z.object({
   country: z.string().length(2),
   email: z.string().email().max(200),
   paymentMethod: z.enum(["stripe", "cod"]),
   discountCode: z.string().max(40).optional(),
   items: z.array(z.object({ handle: z.string().min(1).max(200), quantity: z.number().int().min(1).max(20) })).min(1).max(30),
+  // The "I agree to the Terms of service and Privacy policy" tick box. Checked in createOrder so the shopper gets a clear message.
+  acceptTerms: z.boolean().optional(),
+  deliveryNote: z.string().max(NOTE_MAX).optional(),
+  giftNote: z.string().max(NOTE_MAX).optional(),
+  isGift: z.boolean().optional(),
   address: z.object({
     firstName: z.string().min(1).max(80), lastName: z.string().min(1).max(80),
     line1: z.string().min(1).max(200), line2: z.string().max(200).optional(),
@@ -35,6 +48,7 @@ export const STAGES: OrderStatus[] = ["placed", "confirmed", "packed", "shipped"
 
 /** Prices everything on the server from the database; never trusts amounts from the browser. */
 export async function createOrder(input: CheckoutInput, customerId: number | null) {
+  if (input.acceptTerms !== true) throw new CheckoutError("Please tick the box to agree to our Terms of service and Privacy policy.");
   const country = (await listCountries()).find((c) => c.code === input.country);
   if (!country || !country.enabled) throw new CheckoutError("We don't deliver to that country yet.");
   if (input.paymentMethod === "cod" && !country.codEnabled) throw new CheckoutError("Cash on delivery isn't offered there.");
@@ -54,6 +68,12 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
     if (!p || !price) throw new CheckoutError("Something in your cart isn't available any more.");
     return { productId: p.id, sku: p.sku, title: p.title, unitPrice: price.amount, quantity: i.quantity };
   });
+
+  // Same rule as the cart: only stock the team has counted can be sold out (lib/routes.ts stockForCountry).
+  // Fewer units than asked for still goes through, as before; the team sorts that out with the buyer.
+  const stock = await stockForCountry(country, lines.map((l) => l.productId)).catch((e) => { console.error("stock check skipped", e); return null; });
+  const gone = stock && lines.find((l) => stock.get(l.productId)?.soldOut);
+  if (gone) throw new CheckoutError(`${gone.title} is sold out for delivery to ${country.name}. Remove it from your cart to place the order.`);
 
   const subtotal = lines.reduce((a, l) => a + l.unitPrice * l.quantity, 0);
   let discountCode: string | null = null;
@@ -91,12 +111,19 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
     tatMinDays: route?.tatMinDays ?? country.tatMinDays,
     tatMaxDays: route?.tatMaxDays ?? country.tatMaxDays,
     shippingAddress: address,
+    termsAcceptedAt: new Date(),
+    deliveryNote: tidyNote(input.deliveryNote),
+    giftNote: tidyNote(input.giftNote),
+    isGift: input.isGift === true,
   }).returning();
 
   const number = `NIM${1000 + order.id}`;
   await db().update(t.orders).set({ number }).where(eq(t.orders.id, order.id));
   await db().insert(t.orderItems).values(lines.map((l) => ({ ...l, orderId: order.id })));
   await db().insert(t.orderEvents).values({ orderId: order.id, status: order.status });
+
+  // The checkout is finished, so no cart reminder for it.
+  await db().delete(t.checkoutDrafts).where(eq(t.checkoutDrafts.email, order.email)).catch((e) => console.error("draft cleanup failed", e));
 
   const saved = { ...order, number };
   if (input.paymentMethod === "cod") { await sendConfirmation(saved.id); await newOrderAlert(saved.id); }

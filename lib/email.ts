@@ -6,7 +6,7 @@ import { db, t } from "@/db";
 import { getSetting } from "./settings";
 
 /** template names the kind of email, for the send history on the Emails page (it isn't sent). */
-export type Mail = { to: string | string[]; subject: string; html: string; text: string; template?: string };
+export type Mail = { to: string | string[]; subject: string; html: string; text: string; template?: string; headers?: Record<string, string> };
 
 /** Records one send attempt for the Emails page. Never throws. Sign-in codes are blanked out of the subject. */
 async function logSend(mail: Mail, status: "sent" | "failed" | "not_sent", error?: string) {
@@ -163,6 +163,35 @@ export async function backInStockEmail(o: BackInStockMail): Promise<Mail> {
   return backInStockMail(o, await wording("back_in_stock"));
 }
 
+/** The small print under every marketing email. */
+const unsubLine = (link: string) => `<p style="color:#888;font-size:12px;margin-top:24px">You get this because you signed up or started a checkout at nimovababy.com. <a href="${esc(link)}" style="color:#888">Unsubscribe</a></p>`;
+
+export function welcomeMail(to: string, w: Wording, x: { shop: string; unsubscribe: string; headers?: Record<string, string> }): Mail {
+  return { ...compose(to, w, {}, { after: button(x.shop, "Shop now") + unsubLine(x.unsubscribe), textAfter: `Shop now: ${x.shop}\n\nUnsubscribe: ${x.unsubscribe}` }), headers: x.headers };
+}
+export async function welcomeEmail(to: string, x: { shop: string; unsubscribe: string; headers?: Record<string, string> }): Promise<Mail> {
+  return welcomeMail(to, await wording("newsletter_welcome"), x);
+}
+
+export type CartReminderMail = {
+  email: string; firstName: string; link: string; unsubscribe: string; headers?: Record<string, string>;
+  items: { title: string; quantity: number; image?: string | null }[];
+};
+export function cartReminderMail(o: CartReminderMail, w: Wording): Mail {
+  const rows = o.items.map((i) => `<tr><td style="padding:6px 0;width:64px">${i.image ? `<img src="${esc(i.image)}" width="56" height="56" alt="" style="border-radius:8px;object-fit:cover">` : ""}</td><td style="padding:6px 8px">${i.quantity} × ${esc(i.title)}</td></tr>`).join("");
+  const table = rows ? `<table cellpadding="0" cellspacing="0" style="font-size:14px;margin:12px 0">${rows}</table>` : "";
+  return {
+    ...compose(o.email, w, { first_name: o.firstName }, {
+      after: table + button(o.link, "Back to your cart") + unsubLine(o.unsubscribe),
+      textAfter: `${o.items.map((i) => `${i.quantity} x ${i.title}`).join("\n")}\nBack to your cart: ${o.link}\n\nUnsubscribe: ${o.unsubscribe}`,
+    }),
+    headers: o.headers,
+  };
+}
+export async function cartReminderEmail(o: CartReminderMail): Promise<Mail> {
+  return cartReminderMail(o, await wording("abandoned_checkout"));
+}
+
 /** A sample of any email, with made-up order details, for previews and tests in the admin. */
 export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
   const site = siteUrl();
@@ -181,6 +210,8 @@ export function sampleMail(key: TemplateKey, to: string, w: Wording): Mail {
     case "order_cancelled": return orderUpdateMail("cancelled", upd, w);
     case "order_returned": return orderUpdateMail("returned", upd, w);
     case "back_in_stock": return backInStockMail({ email: to, product: SAMPLE.product, link: `${site}/products/mealtime-starter-set` }, w);
+    case "newsletter_welcome": return welcomeMail(to, w, { shop: `${site}/collections/all`, unsubscribe: `${site}/unsubscribe` });
+    case "abandoned_checkout": return cartReminderMail({ email: to, firstName: SAMPLE.first_name, link: `${site}/cart`, unsubscribe: `${site}/unsubscribe`, items: [{ title: "5-Piece Baby Weaning Set", quantity: 1 }] }, w);
     case "review_request": return reviewRequestMail({ number: SAMPLE.order_number, firstName: SAMPLE.first_name, email: to, link: `${site}/account`, items: ["5-Piece Baby Weaning Set"] }, w);
   }
 }

@@ -47,7 +47,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
           <Link className="btn alt sm" href={`/admin/orders/${o.number}/slip`} target="_blank">Packing slip and label</Link>
         </div>
       </div>
-      <p className="date">Placed {when(o.createdAt)} · {paymentLabel(o)} · Warehouse {o.warehouseCode ?? "not set"} · Due {arrivalWindow(o.tatMinDays ?? 1, o.tatMaxDays ?? 3, o.createdAt)}</p>
+      <p className="date">Placed {when(o.createdAt)}{o.termsAcceptedAt ? " · Terms accepted" : ""} · {paymentLabel(o)} · Warehouse {o.warehouseCode ?? "not set"} · Due {arrivalWindow(o.tatMinDays ?? 1, o.tatMaxDays ?? 3, o.createdAt)}</p>
       <div className="adm-grid">
         <div>
           <div className="panel">
@@ -76,6 +76,12 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
             {phoneFlag && <p className="adm-flag-line">{phoneFlag} Check it with the customer before it ships.</p>}
             <h3>Ship to</h3>
             <p style={{ margin: 0 }}>{a.line1}{a.line2 ? <>, {a.line2}</> : null}<br />{a.city}{a.region ? `, ${a.region}` : ""}{a.postcode ? ` ${a.postcode}` : ""}<br />{a.country}</p>
+            {(o.deliveryNote || o.isGift || o.giftNote) && <>
+              <h3>Notes from the buyer</h3>
+              {o.deliveryNote && <p style={{ margin: "0 0 6px", whiteSpace: "pre-line" }}><b>Delivery instructions:</b> {o.deliveryNote}</p>}
+              {o.isGift && <p style={{ margin: "0 0 6px" }}><b>Gift.</b> Leave the prices and invoice out of the parcel.</p>}
+              {o.giftNote && <p style={{ margin: "0 0 6px", whiteSpace: "pre-line" }}><b>Gift note:</b> {o.giftNote}</p>}
+            </>}
             {["shipped", "delivered", "returned"].includes(o.status) && <Shipment number={o.number} carrier={o.carrier ?? ""} trackingNumber={o.trackingNumber ?? ""} trackingUrl={o.trackingUrl ?? ""} />}
           </div>
           <OrderActions
