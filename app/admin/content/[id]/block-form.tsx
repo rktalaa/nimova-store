@@ -3,7 +3,8 @@ import { useActionState, useState } from "react";
 import { saveBlockAction } from "../../content-actions";
 import { ImageAdd } from "../../image-upload";
 
-type P = { id: number; type: string; data: Record<string, unknown>; country: string; enabled: boolean; uploads: boolean; countries: string[]; products: { handle: string; title: string; status: string; image: string }[] };
+type P = { id: number; type: string; data: Record<string, unknown>; country: string; enabled: boolean; showFrom: string; showUntil: string; uploads: boolean; countries: string[]; products: { handle: string; title: string; status: string; image: string }[] };
+type Tile = { image: string; title: string; href: string };
 type SoonItem = { title: string; image: string; href: string };
 const soonItem = (x: unknown): SoonItem => typeof x === "string" ? { title: x, image: "", href: "" }
   : x && typeof x === "object" ? { title: s((x as SoonItem).title), image: s((x as SoonItem).image), href: s((x as SoonItem).href) } : { title: "", image: "", href: "" };
@@ -13,6 +14,12 @@ export function BlockForm(props: P) {
   const { id, type, countries, products, uploads } = props;
   const [d, setD] = useState<Record<string, unknown>>(props.data);
   const [err, act, pending] = useActionState(saveBlockAction, null);
+  const [country, setCountry] = useState(props.country);
+  /** Opens the home page with this block as it is in the form, saved or not. Only signed-in admins can open it. */
+  const preview = () => {
+    const q = new URLSearchParams({ id: String(id), d: JSON.stringify(d), cc: country || countries[0] || "AE" });
+    window.open(`/admin/content/preview?${q}`, "_blank", "noopener");
+  };
   const set = (k: string, v: unknown) => setD((x) => ({ ...x, [k]: v }));
   const field = (k: string, label: string, rows = 0) => (
     <label className="sm w">{label}{rows ? <textarea rows={rows} value={s(d[k])} onChange={(e) => set(k, e.target.value)} /> : <input value={s(d[k])} onChange={(e) => set(k, e.target.value)} />}</label>
@@ -132,12 +139,48 @@ export function BlockForm(props: P) {
           </div>
         </>;
       })()}
+      {type === "tiles" && (() => {
+        const list: Tile[] = items.map((x) => { const o = (x ?? {}) as Tile; return { image: s(o.image), title: s(o.title), href: s(o.href) }; });
+        const put = (i: number, k: keyof Tile, v: string) => set("items", list.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+        const move = (i: number, by: number) => { const n = [...list]; const [x] = n.splice(i, 1); n.splice(i + by, 0, x); set("items", n); };
+        return <>
+          {field("title", "Heading (optional), e.g. Shop by age")}
+          <div className="w" style={{ display: "grid", gap: 12 }}>
+            <span className="sm">Tiles, left to right. Two to four. Upright pictures work best (about 4:5); on phones three tiles show as one wide tile and two below.</span>
+            {list.map((it, i) => (
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: 12, border: "1px solid var(--line, #e5e5e5)", borderRadius: 10 }}>
+                <div>{it.image ? <img src={it.image} alt="" style={{ width: 96, aspectRatio: "4/5", objectFit: "cover", borderRadius: 8 }} />
+                  : <div style={{ width: 96, aspectRatio: "4/5", borderRadius: 8, background: "#f3eee7", display: "grid", placeItems: "center", fontSize: 12, color: "#777" }}>No picture</div>}</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  <label className="sm">Name<input value={it.title} maxLength={80} onChange={(e) => put(i, "title", e.target.value)} placeholder="e.g. 6 months+" /></label>
+                  <ImageAdd folder="banners" label={it.image ? "Replace the picture" : "Picture"} onAdd={(url) => put(i, "image", url)} />
+                  <label className="sm">Link, e.g. /collections/all/6m<input value={it.href} onChange={(e) => put(i, "href", e.target.value)} /></label>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {i > 0 && <button type="button" className="btn alt sm" onClick={() => move(i, -1)}>Move left</button>}
+                    {i < list.length - 1 && <button type="button" className="btn alt sm" onClick={() => move(i, 1)}>Move right</button>}
+                    {list.length > 2 && <button type="button" className="btn alt sm" style={{ color: "#b42318" }} onClick={() => set("items", list.filter((_, j) => j !== i))}>Remove</button>}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {list.length < 4 && <button type="button" className="btn alt sm" style={{ justifySelf: "start" }} onClick={() => set("items", [...list, { image: "", title: "", href: "" }])}>Add a tile</button>}
+          </div>
+        </>;
+      })()}
       <label className="sm">Shows in
-        <select className="f" name="country" defaultValue={props.country}><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{c} only</option>)}</select>
+        <select className="f" name="country" value={country} onChange={(e) => setCountry(e.target.value)}><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{c} only</option>)}</select>
       </label>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" name="enabled" defaultChecked={props.enabled} style={{ width: 18, minHeight: 18 }} /> Show on the store</label>
+      <div className="w sched">
+        <label className="sm">Show from (UAE time, optional)<input type="datetime-local" name="showFrom" defaultValue={props.showFrom} /></label>
+        <label className="sm">Show until (UAE time, optional)<input type="datetime-local" name="showUntil" defaultValue={props.showUntil} /></label>
+        <span className="date" style={{ gridColumn: "1/-1", marginTop: -4 }}>For a campaign: leave the block switched on and it goes live and ends on its own, within 5 minutes of these times. Empty means straight away and no end.</span>
+      </div>
       {err && <p className="err w">{err}</p>}
-      <button className="btn w" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      <div className="w" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <button className="btn" disabled={pending} style={{ flex: 1 }}>{pending ? "Saving…" : "Save"}</button>
+        <button type="button" className="btn alt" onClick={preview}>Preview the home page</button>
+      </div>
     </form>
   );
 }

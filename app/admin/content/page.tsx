@@ -2,6 +2,9 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { BLOCK_TYPES, allCountries, homeBlocks } from "@/lib/admin-content";
 import { blockListAction } from "../content-actions";
+import { blockLive } from "@/lib/store";
+
+const whenUae = (d: Date) => d.toLocaleString("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const metadata = { title: "Home page" };
 export const dynamic = "force-dynamic";
@@ -17,7 +20,7 @@ export default async function Content() {
   return (
     <div className="wrap">
       <h1>Home page</h1>
-      <p className="date">Blocks show top to bottom. A country copy replaces the all-countries block in the same spot for that country only. <Link href="/" target="_blank">View the store</Link></p>
+      <p className="date">Blocks show top to bottom. A country copy replaces the all-countries block in the same spot for that country only. <Link href="/admin/content/preview" target="_blank">Preview the home page</Link> · <Link href="/" target="_blank">View the store</Link></p>
       <div className="panel" style={{ overflowX: "auto" }}>
         <table>
           <thead><tr><th></th><th>Block</th><th>Shows in</th><th>On</th><th></th></tr></thead>
@@ -29,7 +32,8 @@ export default async function Content() {
                   <td style={{ width: 70 }}>{img && <img src={img} alt="" width={64} height={40} style={{ objectFit: "cover", borderRadius: 4 }} />}</td>
                   <td><Link href={`/admin/content/${b.id}`}><b>{title(b.data)}</b></Link><br /><span className="date">{BLOCK_TYPES[b.type]?.label ?? b.type}{typeof b.data.mobileImage === "string" && b.data.mobileImage ? " · has a phone picture" : ""}</span></td>
                   <td>{b.country ?? "All countries"}</td>
-                  <td>{b.enabled ? "Shown" : "Hidden"}</td>
+                  <td>{!b.enabled ? "Hidden" : blockLive(b) ? (b.showUntil ? <>Shown<span className="date">until {whenUae(b.showUntil)}</span></> : "Shown")
+                    : b.showFrom && b.showFrom > new Date() ? <span className="st confirmed">From {whenUae(b.showFrom)}</span> : <span className="st">Ended</span>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <Op id={b.id} op="up" label="↑" /> <Op id={b.id} op="down" label="↓" /> · <Op id={b.id} op="toggle" label={b.enabled ? "Hide" : "Show"} /> · <Link href={`/admin/content/${b.id}`}>Edit</Link>
                     {!b.country && <> · <form action={blockListAction} style={{ display: "inline" }}>

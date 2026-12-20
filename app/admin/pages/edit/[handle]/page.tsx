@@ -26,7 +26,9 @@ export default async function EditPage({ params, searchParams }: { params: Promi
         site={site}
         path={p ? publicPath(p.handle) : ""}
         deletable={!!p && canDelete(p.handle)}
-        page={{ handle: p?.handle ?? "", title: p?.title ?? "", bodyHtml: tidyHtml(p?.bodyHtml ?? ""), updated: p?.updatedAt ? day(p.updatedAt) : "" }}
+        policy={kind === "policies"}
+        page={{ handle: p?.handle ?? "", title: p?.title ?? "", bodyHtml: tidyHtml(p?.bodyHtml ?? ""), updated: p?.updatedAt ? day(p.updatedAt) : "",
+          published: p?.published ?? true, showInFooter: p?.showInFooter ?? false, seoTitle: p?.seoTitle ?? "", seoDescription: p?.seoDescription ?? "" }}
       />
     </div>
   );

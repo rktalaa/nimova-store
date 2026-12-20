@@ -34,13 +34,16 @@ export function cleanHtml(input: string): string {
   return tidyHtml(s);
 }
 
-// Drops the empty lines that editors leave behind (<p>&nbsp;</p>, <p><br></p>, empty tags), which show as big gaps.
+// Drops the empty lines that editors leave behind (<p>&nbsp;</p>, <p><br></p>, empty tags, runs of <br>), which show
+// as big gaps. Tags may still carry attributes here (posts copied from Shopify), so those are matched too.
 export function tidyHtml(html: string): string {
-  const blank = "(?:\\s|&nbsp;|&#160;|&#xa0;|\u00a0|<br\\s*\\/?>)*";
+  const br = "<br\\b[^>]*>";
+  const blank = `(?:\\s|&nbsp;|&#160;|&#xa0;|\u00a0|${br})*`;
+  const empty = new RegExp(`<(p|h2|h3|h4|strong|em|b|i|u|li|blockquote|span|div)(?:\\s[^>]*)?>${blank}<\\/\\1\\s*>`, "gi");
   let s = html;
-  for (let i = 0; i < 3; i++) {
-    s = s.replace(new RegExp(`<(p|h2|h3|h4|strong|em|li|blockquote|span)>${blank}<\\/\\1>`, "gi"), "");
-  }
-  s = s.replace(/(<br\s*\/?>\s*){2,}/gi, "<br>").replace(/<p>\s*<br\s*\/?>/gi, "<p>").replace(/<br\s*\/?>\s*<\/p>/gi, "</p>");
+  for (let i = 0; i < 3; i++) s = s.replace(empty, "");
+  s = s.replace(/(<br\b[^>]*>\s*){2,}/gi, "<br>").replace(/(<p(?:\s[^>]*)?>)\s*<br\b[^>]*>/gi, "$1").replace(/<br\b[^>]*>\s*<\/p>/gi, "</p>")
+    .replace(/(<\/(?:p|h2|h3|h4|ul|ol|blockquote|table)>)\s*(?:<br\b[^>]*>\s*)+/gi, "$1") // stray line breaks between paragraphs
+    .replace(/^\s*(?:<br\b[^>]*>\s*)+|(?:\s*<br\b[^>]*>)+\s*$/gi, "");
   return s.trim();
 }

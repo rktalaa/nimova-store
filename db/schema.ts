@@ -106,6 +106,9 @@ export const posts = pgTable("posts", {
   bodyHtml: text("body_html"),
   coverUrl: text("cover_url"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]), // topics, e.g. "weaning"; posts with a tag are listed at /blogs/<blog>/tagged/<tag>
+  seoTitle: text("seo_title"), // for search results; empty = the post's title
+  seoDescription: text("seo_description"), // empty = the summary
 }, (t) => [uniqueIndex("posts_blog_handle").on(t.blog, t.handle)]);
 
 /** Simple content pages: /pages/<handle>. */
@@ -114,6 +117,20 @@ export const pages = pgTable("pages", {
   title: text("title").notNull(),
   bodyHtml: text("body_html").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }), // set when saved in the admin; shown as "Last updated" on policies
+  published: boolean("published").notNull().default(true), // drafts are hidden from the shop, the footer and the sitemap
+  sortOrder: integer("sort_order").notNull().default(0), // order of store pages in the footer
+  showInFooter: boolean("show_in_footer").notNull().default(false), // store pages linked from the footer
+  seoTitle: text("seo_title"), // for search results; empty = the page's title
+  seoDescription: text("seo_description"), // empty = the start of the page's text
+});
+
+/** Old addresses that now live somewhere else. Used only when a shop address would otherwise be "not found". */
+export const redirects = pgTable("redirects", {
+  fromPath: text("from_path").primaryKey(), // e.g. /pages/privacy-polices (lower case, no trailing slash)
+  toPath: text("to_path").notNull(), // e.g. /pages/privacy-policies, or an https:// address
+  note: text("note"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
@@ -125,9 +142,11 @@ export const cmsBlocks = pgTable("cms_blocks", {
   page: text("page").notNull().default("home"),
   country: text("country"),
   position: integer("position").notNull(),
-  type: text("type").notNull(), // hero | products | banner | values | journal | soon
+  type: text("type").notNull(), // hero | products | banner | values | journal | soon | tiles
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   enabled: boolean("enabled").notNull().default(true),
+  showFrom: timestamp("show_from", { withTimezone: true }), // empty = straight away
+  showUntil: timestamp("show_until", { withTimezone: true }), // empty = no end
 }, (t) => [index("cms_blocks_page").on(t.page, t.position)]);
 
 export const customers = pgTable("customers", {

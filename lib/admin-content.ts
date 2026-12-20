@@ -8,6 +8,7 @@ export const BLOCK_TYPES: Record<string, { label: string; help: string }> = {
   values: { label: "Three promises", help: "Three short headings with a line each." },
   journal: { label: "Blog posts", help: "The latest four posts from a blog." },
   soon: { label: "Coming soon", help: "A row of products that are on the way, each with its picture and name, like Dropping in a few weeks." },
+  tiles: { label: "Picture tiles", help: "Two to four pictures in a row, each with a name and a link, for example a three-tile row or a shop-by-age band." },
 };
 
 export async function homeBlocks(page = "home") {
@@ -23,20 +24,22 @@ export async function addBlock(type: string, page = "home") {
   if (!(type in BLOCK_TYPES)) throw new Error("Unknown block type");
   const [{ m }] = await db().select({ m: max(t.cmsBlocks.position) }).from(t.cmsBlocks).where(eq(t.cmsBlocks.page, page));
   const data: Record<string, unknown> =
-    type === "values" ? { items: [["", ""], ["", ""], ["", ""]] } : type === "products" ? { title: "", handles: [] } : type === "soon" ? { title: "Dropping in a few weeks", items: [] } : { title: "" };
+    type === "values" ? { items: [["", ""], ["", ""], ["", ""]] } : type === "products" ? { title: "", handles: [] } : type === "soon" ? { title: "Dropping in a few weeks", items: [] }
+    : type === "tiles" ? { title: "", items: [{ image: "", title: "", href: "" }, { image: "", title: "", href: "" }, { image: "", title: "", href: "" }] } : { title: "" };
   const [b] = await db().insert(t.cmsBlocks).values({ page, position: (m ?? 0) + 1, type, data, enabled: false }).returning();
   return b;
 }
 
-export async function saveBlock(id: number, data: Record<string, unknown>, country: string | null, enabled: boolean) {
-  await db().update(t.cmsBlocks).set({ data, country, enabled }).where(eq(t.cmsBlocks.id, id));
+/** Saves a block. `schedule` is left as it was when not given (e.g. when a block is only shown or hidden). */
+export async function saveBlock(id: number, data: Record<string, unknown>, country: string | null, enabled: boolean, schedule?: { showFrom: Date | null; showUntil: Date | null }) {
+  await db().update(t.cmsBlocks).set({ data, country, enabled, ...(schedule ?? {}) }).where(eq(t.cmsBlocks.id, id));
 }
 
 /** A copy of a block shown only in one country, in the same spot; the shared one still shows everywhere else. */
 export async function countryCopy(id: number, country: string) {
   const b = await getBlock(id);
   if (!b) return null;
-  const [c] = await db().insert(t.cmsBlocks).values({ page: b.page, position: b.position, type: b.type, data: b.data, country, enabled: b.enabled }).returning();
+  const [c] = await db().insert(t.cmsBlocks).values({ page: b.page, position: b.position, type: b.type, data: b.data, country, enabled: b.enabled, showFrom: b.showFrom, showUntil: b.showUntil }).returning();
   return c;
 }
 
@@ -61,4 +64,20 @@ export async function deleteBlock(id: number) {
 // ---------- countries: where the store sells, delivery times, fees and warehouses ----------
 export async function allCountries() {
   return db().select().from(t.countries).orderBy(asc(t.countries.sortOrder));
+}
+
+/**
+ * The home page as it would look for a country at a moment, for the admin's preview. `draft` swaps in one block as it
+ * is in its form (saved or not), shown even if it is switched off or scheduled for later, so it can be checked first.
+ */
+export async function previewBlocks(country: string, at: Date, draft?: { id: number; data: Record<string, unknown>; country: string | null }) {
+  const rows = (await homeBlocks()).map((b) => (draft && b.id === draft.id ? { ...b, data: draft.data, country: draft.country, enabled: true, showFrom: null, showUntil: null } : b));
+  const live = rows.filter((b) => b.enabled && (!b.country || b.country === country)
+    && (!b.showFrom || b.showFrom <= at) && (!b.showUntil || b.showUntil > at));
+  const byPos = new Map<number, (typeof live)[number]>();
+  for (const r of live) {
+    const had = byPos.get(r.position);
+    if (!had || (r.country && !had.country) || (draft && r.id === draft.id)) byPos.set(r.position, r);
+  }
+  return [...byPos.values()].sort((a, b) => a.position - b.position);
 }

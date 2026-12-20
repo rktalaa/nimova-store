@@ -58,11 +58,17 @@ export async function getProduct(country: Country, handle: string) {
   return (await listProducts(country, [handle]))[0] ?? null;
 }
 
-/** Blocks for a page; a country's own block replaces the shared one at the same position. */
+/** Shown at this moment: its "show from" time has come and its "show until" time hasn't. */
+export const blockLive = (b: { showFrom: Date | null; showUntil: Date | null }, now = new Date()) =>
+  (!b.showFrom || b.showFrom <= now) && (!b.showUntil || b.showUntil > now);
+
+/** Blocks for a page; a country's own block replaces the shared one at the same position. Scheduled blocks are
+ * picked at render time; shop pages are rebuilt at least every 5 minutes, so they appear or go within 5 minutes. */
 export async function pageBlocks(page: string, country: string) {
-  const rows = await db().select().from(t.cmsBlocks)
+  const now = new Date();
+  const rows = (await db().select().from(t.cmsBlocks)
     .where(and(eq(t.cmsBlocks.page, page), eq(t.cmsBlocks.enabled, true), or(isNull(t.cmsBlocks.country), eq(t.cmsBlocks.country, country))))
-    .orderBy(asc(t.cmsBlocks.position));
+    .orderBy(asc(t.cmsBlocks.position))).filter((b) => blockLive(b, now));
   const byPos = new Map<number, (typeof rows)[number]>();
   for (const r of rows) {
     const had = byPos.get(r.position);

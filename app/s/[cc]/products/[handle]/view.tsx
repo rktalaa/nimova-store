@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { siteOffer } from "@/lib/discounts";
-import { notFound } from "next/navigation";
+import { missing } from "@/lib/redirects";
 import type { Metadata } from "next";
 import { AddToCart, Gallery } from "@/components/add-to-cart";
 import { ProductCard } from "@/components/product-card";
@@ -39,7 +39,7 @@ export async function productMetadata(cc: string, handle: string): Promise<Metad
 export async function ProductDetail({ cc, handle, f }: { cc: string; handle: string; f: ReviewFilter }) {
   const country = await countryFor(cc);
   const p = await getProduct(country, handle);
-  if (!p) notFound();
+  if (!p) return missing(`/products/${handle}`); // an old address in the redirect list goes to its new home
   const [others, summary, list] = await Promise.all([
     listProducts(country).then((all) => all.filter((x) => x.id !== p.id).slice(0, 3)),
     productSummary(p.id),

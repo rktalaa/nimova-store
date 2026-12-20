@@ -157,6 +157,26 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
         </div></section>
       );
     }
+    case "tiles": {
+      // Two to four pictures in a row, each with a name and a link, e.g. a shop-by-age band.
+      const tiles = (Array.isArray(d.items) ? d.items : []).map((x) => ({ image: s((x as Record<string, unknown>)?.image), title: s((x as Record<string, unknown>)?.title), href: s((x as Record<string, unknown>)?.href) }))
+        .filter((x) => x.image || x.title).slice(0, 4);
+      if (!tiles.length) return null;
+      return (
+        <section className="band"><div className="wrap">
+          {s(d.title) && <div className="row"><h2>{s(d.title)}</h2></div>}
+          <div className={`tiles n${tiles.length}`} style={{ ["--n" as string]: tiles.length }}>
+            {tiles.map((x, i) => {
+              const inner = <>
+                <div className="tile-pic">{x.image && <img {...optimized(x.image, `(max-width: 760px) ${tiles.length === 3 && i === 0 ? "100vw" : "50vw"}, ${Math.round(100 / tiles.length)}vw`)} alt="" loading="lazy" />}</div>
+                {x.title && <span className="tile-name">{x.title}</span>}
+              </>;
+              return x.href ? <Link key={i} className="tile" href={x.href}>{inner}</Link> : <div key={i} className="tile">{inner}</div>;
+            })}
+          </div>
+        </div></section>
+      );
+    }
     default:
       return null;
   }

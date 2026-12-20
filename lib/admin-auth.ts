@@ -19,7 +19,8 @@ export const TABS = [
   { area: "warehouses", label: "Warehouses", href: "/admin/warehouses" },
   { area: "serviceability", label: "Serviceability", href: "/admin/serviceability" },
   { area: "cms", label: "CMS", href: "/admin/content" },
-  { area: "cms", label: "Pages", href: "/admin/pages" }, // Blogs (the journal), policies and store pages
+  { area: "cms", label: "Pages", href: "/admin/pages" }, // Blogs (the journal), policies, store pages and redirects
+  { area: "cms", label: "Theme", href: "/admin/theme" }, // colours, fonts, logo, menu, footer and analytics
   { area: "reviews", label: "Reviews", href: "/admin/reviews" },
   { area: "emails", label: "Emails", href: "/admin/emails" },
   { area: "discounts", label: "Discounts & coupons", href: "/admin/discounts" },
