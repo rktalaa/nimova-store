@@ -13,12 +13,14 @@ export type ProductView = typeof t.products.$inferSelect & {
   compareAt: number | null; // the old price, shown struck through when higher than price
 };
 
+/** Whether a country takes card payments now: Stripe is set up and cards are switched on there. */
+export const cardsOn = (c: { cardsEnabled: boolean }) => stripeReady() && c.cardsEnabled;
+
 /** Countries for the storefront. codEnabled here is what shoppers get: a country set to
- * "cash on delivery until card payments are on" stops offering it once Stripe is ready. */
+ * "cash on delivery until card payments are on" stops offering it once cards work there (Stripe ready and cards on). */
 export async function listCountries() {
   const rows = await db().select().from(t.countries).orderBy(asc(t.countries.sortOrder));
-  const cards = stripeReady();
-  return rows.map((c) => (c.codUntilCards && cards ? { ...c, codEnabled: false } : c));
+  return rows.map((c) => (c.codUntilCards && cardsOn(c) ? { ...c, codEnabled: false } : c));
 }
 
 /** A country by its two-letter code, falling back to the UAE. Shop pages get the code from the address

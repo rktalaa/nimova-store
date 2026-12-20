@@ -137,7 +137,10 @@ export async function saveCountryAction(_: string | null, form: FormData): Promi
     routes.push({ warehouseCode: whs[i], tatMinDays: lo, tatMaxDays: hi });
   }
   if (c.enabled && !routes.length) return `${c.code}: pick at least one warehouse to ship from, or turn off selling here.`;
+  // Card payments switch: only read when the form has it (a page opened before the switch existed leaves it alone).
+  const cards = form.get("cardsField") === "1" ? { cardsEnabled: form.get("cardsEnabled") === "on" } : {};
   const row = {
+    ...cards,
     name: c.name, currency: c.currency, enabled: c.enabled,
     shippingFee: toMinor(c.shippingFee, c.currency), freeShippingOver: c.freeShippingOver == null ? null : toMinor(c.freeShippingOver, c.currency),
     codEnabled: c.codEnabled, codUntilCards: c.codUntilCards, codFee: toMinor(c.codFee, c.currency), sortOrder: c.sortOrder,

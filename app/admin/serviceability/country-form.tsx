@@ -3,9 +3,9 @@ import { useActionState, useState } from "react";
 import { saveCountryAction } from "../content-actions";
 
 type R = { warehouseCode: string; tatMinDays: string; tatMaxDays: string };
-type C = { code: string; name: string; currency: string; enabled: boolean; routes: R[]; shippingFee: string; freeShippingOver: string; codEnabled: boolean; codUntilCards: boolean; codFee: string; sortOrder: string };
+type C = { code: string; name: string; currency: string; enabled: boolean; routes: R[]; shippingFee: string; freeShippingOver: string; codEnabled: boolean; codUntilCards: boolean; codFee: string; sortOrder: string; cardsEnabled: boolean };
 
-export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code: string; name: string; active: boolean }[] }) {
+export function CountryForm({ c, warehouses, warnings = [], cardsLive }: { c: C | null; warehouses: { code: string; name: string; active: boolean }[]; warnings?: string[]; cardsLive: boolean }) {
   const [res, act, pending] = useActionState(saveCountryAction, null);
   const [routes, setRoutes] = useState<R[]>(c?.routes.length ? c.routes : [{ warehouseCode: "", tatMinDays: "1", tatMaxDays: "3" }]);
   const setR = (i: number, k: keyof R, v: string) => setRoutes((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
@@ -20,6 +20,12 @@ export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code
         <h3 style={{ margin: 0 }}>{c ? `${c.name} (${c.code})` : "Add a country"}</h3>
         {box("enabled", "Selling here", c?.enabled ?? false)}
       </div>
+      {warnings.length > 0 && (
+        <div className="adm-warn" role="alert">
+          <b>Settings that clash</b>
+          <ul>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 10 }}>
         {c ? <input type="hidden" name="code" value={c.code} /> : f("code", "Country code, e.g. KW", { required: true, maxLength: 2 })}
         {f("name", "Name", { required: true })}
@@ -58,8 +64,10 @@ export function CountryForm({ c, warehouses }: { c: C | null; warehouses: { code
       <button type="button" className="btn alt sm" style={{ marginTop: 8 }} onClick={() => setRoutes((rs) => [...rs, { warehouseCode: "", tatMinDays: "1", tatMaxDays: "3" }])}>Add a warehouse</button>
       <div className="row" style={{ marginTop: 12, marginBottom: 0, alignItems: "center" }}>
         <span style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          <input type="hidden" name="cardsField" value="1" />
+          {box("cardsEnabled", cardsLive ? "Take card payments" : "Take card payments (once Stripe is set up)", c?.cardsEnabled ?? true)}
           {box("codEnabled", "Offer cash on delivery", c?.codEnabled ?? false)}
-          {box("codUntilCards", "Only until card payments are on", c?.codUntilCards ?? false)}
+          {box("codUntilCards", "Cash on delivery only until card payments are on", c?.codUntilCards ?? false)}
         </span>
         <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {res === "saved" ? <span style={{ color: "var(--green)" }}>Saved</span> : res ? <span className="err">{res}</span> : null}

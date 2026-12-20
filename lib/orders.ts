@@ -38,6 +38,7 @@ export async function createOrder(input: CheckoutInput, customerId: number | nul
   const country = (await listCountries()).find((c) => c.code === input.country);
   if (!country || !country.enabled) throw new CheckoutError("We don't deliver to that country yet.");
   if (input.paymentMethod === "cod" && !country.codEnabled) throw new CheckoutError("Cash on delivery isn't offered there.");
+  if (input.paymentMethod === "stripe" && !country.cardsEnabled) throw new CheckoutError("Card payments aren't offered there yet.");
   const badAddress = addressProblem(country.code, input.address);
   if (badAddress) throw new CheckoutError(badAddress);
 
