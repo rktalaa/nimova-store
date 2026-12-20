@@ -4,6 +4,7 @@ import { siteOffer } from "@/lib/discounts";
 import { money } from "@/lib/money";
 import { countryFor, listCountries } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe";
+import { WishlistLink } from "@/components/wishlist";
 
 const NAV = [
   { href: "/", label: "Home" },
@@ -44,6 +45,7 @@ export async function ShopFrame({ cc, children }: { cc: string; children: React.
                 <Link className="icon acct" href="/account" aria-label="Account">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
                 </Link>
+                <WishlistLink />
                 <CartLink />
               </div>
             </div>

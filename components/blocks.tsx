@@ -7,6 +7,7 @@ import { PostDate } from "./post-date";
 import { CopyCode } from "./header-bits";
 import { siteOffer } from "@/lib/discounts";
 import { optimized } from "@/lib/img";
+import { summaries } from "@/lib/reviews";
 
 type Block = { id: number; type: string; data: Record<string, unknown> };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -75,10 +76,11 @@ async function BlockView({ b, country }: { b: Block; country: Country }) {
       );
     case "products": {
       const list = await listProducts(country, Array.isArray(d.handles) ? (d.handles as string[]) : undefined);
+      const ratings = await summaries(list.map((p) => p.id)).catch(() => new Map());
       return (
         <section className="band"><div className="wrap">
           <div className="row"><h2>{s(d.title)}</h2><Link className="more" href="/collections/all">View all <span aria-hidden>→</span></Link></div>
-          <div className="rail">{list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} />)}</div>
+          <div className="rail">{list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} rating={ratings.get(p.id)} />)}</div>
         </div></section>
       );
     }

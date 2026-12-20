@@ -1,9 +1,10 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { ProductCard } from "@/components/product-card";
 import { NotShipping } from "@/components/not-shipping";
+import { ShopGrid } from "@/components/shop-grid";
 import { countryFor, listProducts } from "@/lib/store";
 import { summaries } from "@/lib/reviews";
+import { gridItems, stagesFor } from "@/lib/shop-filters";
 
 export const metadata: Metadata = {
   title: "Shop baby feeding essentials",
@@ -15,6 +16,7 @@ export const revalidate = 300;
 export function generateStaticParams() { return []; }
 
 // /collections/all?age=6M%2B arrives here as /collections/all/6M%2B (see middleware.ts), so each filter is cached too.
+// Category, price, availability, stage and sort are worked out in the browser over this list (components/shop-grid.tsx).
 export default async function Shop({ params }: { params: Promise<{ cc: string; age?: string[] }> }) {
   const { cc, age: ageParts } = await params;
   const age = ageParts?.[0] ? decodeURIComponent(ageParts[0]) : undefined;
@@ -26,12 +28,10 @@ export default async function Shop({ params }: { params: Promise<{ cc: string; a
   return (
     <section className="band"><div className="wrap">
       <h1>Shop</h1>
-      <div className="chips">
-        <Link href="/collections/all" className={!age ? "on" : ""}>All products</Link>
-        {ages.map((a) => <Link key={a} href={`/collections/all?age=${encodeURIComponent(a)}`} className={a === age ? "on" : ""}>From {a}</Link>)}
-      </div>
       <NotShipping country={country} />
-      <div className="grid">{list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} rating={ratings.get(p.id)} />)}</div>
+      <ShopGrid items={gridItems(list, all)} currency={country.currency} stages={age ? undefined : stagesFor(all)} ages={ages} age={age}>
+        {list.map((p) => <ProductCard key={p.id} p={p} currency={country.currency} rating={ratings.get(p.id)} />)}
+      </ShopGrid>
     </div></section>
   );
 }
