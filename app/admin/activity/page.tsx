@@ -9,7 +9,7 @@ type SP = { area?: string; who?: string; q?: string; page?: string };
 const when = (d: Date) => d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" });
 const AREA: Record<string, string> = {
   home: "Home page", products: "Products", discounts: "Discounts", pages: "Pages", journal: "Journal", settings: "Settings", team: "Users",
-  inventory: "Inventory", warehouses: "Warehouses", reviews: "Reviews", emails: "Emails", orders: "Orders", media: "Uploads", "sign-in": "Sign-ins",
+  inventory: "Inventory", warehouses: "Warehouses", reviews: "Reviews", emails: "Emails", orders: "Orders", media: "Uploads", "sign-in": "Sign-ins", theme: "Theme",
 };
 
 function show(v: unknown): string {

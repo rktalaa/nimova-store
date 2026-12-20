@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, t } from "@/db";
 
 /**
@@ -125,12 +125,9 @@ const FOOTER_LABEL: Record<string, string> = { "about-us": "About us", "how-we-d
 export async function defaultFooter(): Promise<FooterColumn[]> {
   let pages: { handle: string; title: string }[] = [];
   try {
-    pages = await db().select({ handle: t.pages.handle, title: t.pages.title }).from(t.pages)
-      .where(eq(t.pages.showInFooter, true)).orderBy(asc(t.pages.sortOrder), asc(t.pages.title))
-      .then((rows) => rows.filter((p) => !p.handle.startsWith("policy-")));
-    const pub = await db().select({ handle: t.pages.handle }).from(t.pages).where(eq(t.pages.published, true));
-    const live = new Set(pub.map((p) => p.handle));
-    pages = pages.filter((p) => live.has(p.handle));
+    pages = (await db().select({ handle: t.pages.handle, title: t.pages.title }).from(t.pages)
+      .where(and(eq(t.pages.showInFooter, true), eq(t.pages.published, true))).orderBy(asc(t.pages.sortOrder), asc(t.pages.title)))
+      .filter((p) => !p.handle.startsWith("policy-"));
   } catch (e) {
     console.error("footer pages read failed", e);
   }
